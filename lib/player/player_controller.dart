@@ -11,7 +11,7 @@ class PlayerController extends ChangeNotifier {
       stateLabel = playing ? 'playing' : 'paused';
       notifyListeners();
     });
-    _player.stream.completed.listen((done) {
+    _player.stream.completed.listen((done) async {
       if (done == true) {
         final song = currentSong;
         final id = song?['id']?.toString() ?? '';
@@ -20,7 +20,12 @@ class PlayerController extends ChangeNotifier {
             api?.scrobble(song['id'] as String);
           } catch (_) {}
         }
-        next();
+        if (repeatMode == 2 && radioLabel == null) {
+          await _player.seek(Duration.zero);
+          await _player.play();
+          return;
+        }
+        next(auto: true);
       }
     });
     _player.stream.error.listen((e) {
@@ -40,6 +45,7 @@ class PlayerController extends ChangeNotifier {
   bool shuffle = false;
   double volume = 1.0;
   int maxBitrate = 0;
+  int repeatMode = 0;
   String? radioLabel;
   String? Function(String id)? localPathFor;
 
@@ -191,15 +197,25 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
-  Future<void> next() {
-    if (shuffle && queue.length > 1) {
+  Future<void> next({bool auto = false}) {
+    if (radioLabel != null) return Future.value();
+    if (queue.length <= 1) {
+      if (queue.length == 1 && repeatMode == 1 && auto) return _playIndex(0);
+      return Future.value();
+    }
+    if (shuffle) {
       var n = queueIndex;
       while (n == queueIndex) {
         n = DateTime.now().microsecondsSinceEpoch % queue.length;
       }
       return _playIndex(n);
     }
-    return _playIndex(queueIndex + 1);
+    var n = queueIndex + 1;
+    if (n >= queue.length) {
+      if (repeatMode != 1) return Future.value();
+      n = 0;
+    }
+    return _playIndex(n);
   }
   Future<void> prev() async {
     if (_player.state.position > const Duration(seconds: 3)) {
@@ -207,6 +223,17 @@ class PlayerController extends ChangeNotifier {
     } else {
       await _playIndex(queueIndex - 1);
     }
+  }
+
+  Future<void> stop() async {
+    await _player.stop();
+    stateLabel = 'stopped';
+    notifyListeners();
+  }
+
+  void cycleRepeat() {
+    repeatMode = (repeatMode + 1) % 3;
+    notifyListeners();
   }
 
   Future<void> toggle() async {

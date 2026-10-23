@@ -174,13 +174,14 @@ class SubsonicApi {
 
   Future<List<Map<String, dynamic>>> getNewestSongs({int albumCount = 20}) async {
     final albums = await getAlbumList(type: 'newest', size: albumCount);
-    final out = <Map<String, dynamic>>[];
-    for (final a in albums) {
+    final parts = await Future.wait(albums.map((a) async {
       try {
-        out.addAll(await getAlbumSongs(a['id'] as String));
-      } catch (_) {}
-    }
-    return out;
+        return await getAlbumSongs(a['id'] as String);
+      } catch (_) {
+        return <Map<String, dynamic>>[];
+      }
+    }));
+    return parts.expand((e) => e).toList();
   }
 
   Future<List<Map<String, dynamic>>> getRadioStations() async {

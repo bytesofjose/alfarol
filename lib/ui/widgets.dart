@@ -84,7 +84,7 @@ class FormatBadge extends StatelessWidget {
     'flac': Color(0xFFD4A017),
     'm4a': Color(0xFFC39BD3),
     'mp3': Color(0xFF5DADE2),
-    'wav': Color(0xFF5DADE2),
+    'wav': Color(0xFF66BB6A),
   };
 
   @override
@@ -572,27 +572,31 @@ class _SongTableState extends State<SongTable> {
         builder: (ctx, _, __) => drag,
       );
       if (f > 0) return Expanded(flex: f, child: target);
-      return Row(
-        mainAxisSize: MainAxisSize.min,
+      return Stack(
         children: [
           SizedBox(width: _widthFor(cfg, id), child: target),
-          GestureDetector(
-            onHorizontalDragUpdate: (d) {
-              cfg.widths[id] = _widthFor(cfg, id) + d.delta.dx;
-              context.read<SettingsStore>().saveTable();
-              setState(() {});
-            },
-            onHorizontalDragEnd: (_) =>
-                context.read<SettingsStore>().saveTable(),
-            child: MouseRegion(
-              cursor: SystemMouseCursors.resizeColumn,
-              child: Container(
-                width: 9,
-                alignment: Alignment.center,
+          Positioned(
+            right: 0,
+            top: 0,
+            bottom: 0,
+            child: GestureDetector(
+              onHorizontalDragUpdate: (d) {
+                cfg.widths[id] = _widthFor(cfg, id) + d.delta.dx;
+                context.read<SettingsStore>().saveTable();
+                setState(() {});
+              },
+              onHorizontalDragEnd: (_) =>
+                  context.read<SettingsStore>().saveTable(),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.resizeColumn,
                 child: Container(
-                  width: 1,
-                  height: 18,
-                  color: Theme.of(context).dividerColor,
+                  width: 9,
+                  alignment: Alignment.centerRight,
+                  child: Container(
+                    width: 1,
+                    height: 18,
+                    color: Theme.of(context).dividerColor,
+                  ),
                 ),
               ),
             ),
@@ -903,6 +907,7 @@ class _TableConfigureDialogState extends State<TableConfigureDialog> {
       content: SizedBox(
         width: 640,
         child: SingleChildScrollView(
+          padding: const EdgeInsets.only(right: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -1156,17 +1161,23 @@ class CollectionBanner extends StatelessWidget {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    FilledButton.icon(
-                      onPressed: onPlayAll,
-                      icon: const Icon(Symbols.play_arrow),
-                      label: const Text('Play all'),
+                    MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: FilledButton.icon(
+                        onPressed: onPlayAll,
+                        icon: const Icon(Symbols.play_arrow),
+                        label: const Text('Play all'),
+                      ),
                     ),
                     if (onDownloadAll != null) ...[
                       const SizedBox(width: 8),
-                      OutlinedButton.icon(
-                        onPressed: onDownloadAll,
-                        icon: const Icon(Symbols.download),
-                        label: const Text('Download'),
+                      MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: OutlinedButton.icon(
+                          onPressed: onDownloadAll,
+                          icon: const Icon(Symbols.download),
+                          label: const Text('Download'),
+                        ),
                       ),
                     ],
                   ],
