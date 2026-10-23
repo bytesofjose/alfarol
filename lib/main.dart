@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
@@ -18,6 +20,16 @@ import 'widgets/husky_mascot.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (!_takeInstanceLock()) {
+    runApp(const MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Text('Alfarol is already running — only one instance allowed.'),
+        ),
+      ),
+    ));
+    return;
+  }
   MediaKit.ensureInitialized();
   final settings = SettingsStore();
   await settings.load();
@@ -41,8 +53,24 @@ void main() async {
   );
 }
 
-class AlfarolApp extends StatelessWidget {
-  const AlfarolApp({super.key});
+// ignore: unused_element
+RandomAccessFile? _instanceLockFile;
+
+bool _takeInstanceLock() {
+  try {
+    final home = Platform.environment['HOME'] ?? '/tmp';
+    final dir = Directory('$home/.cache/alfarol');
+    if (!dir.existsSync()) dir.createSync(recursive: true);
+    final f = File('${dir.path}/instance.lock').openSync(mode: FileMode.write);
+    f.lockSync(FileLock.exclusive);
+    _instanceLockFile = f;
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+class AlfarolApp extends StatelessWidget {  const AlfarolApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -908,6 +936,7 @@ class Sidebar extends StatelessWidget {
                               children: [
                                 for (final p in lists)
                                   ListTile(
+                                    mouseCursor: SystemMouseCursors.click,
                                     dense: true,
                                     leading: const Icon(Symbols.playlist_play, size: 20),
                                     title: Text('${p['name'] ?? '?'}',
@@ -1006,142 +1035,167 @@ class PlayerBar extends StatelessWidget {
           ),
           Row(
             children: [
-              if (!idle && api != null && coverId != null)
-                InkWell(
-                  mouseCursor: SystemMouseCursors.click,
-                  onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const NowPlayingPage())),
-                  child:
-                      Cover(url: api.coverUrl(coverId, size: 100), size: 48, radius: 6),
-                )
-              else
-                HuskyMascot(size: 48, happy: playing),
-              const SizedBox(width: 10),
               Expanded(
-                flex: 3,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
+                child: Row(
                   children: [
-                    Text(
-                        idle ? 'Nothing playing — pick a song' : (player.currentLabel ?? ''),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w600)),
-                    StreamBuilder<Duration>(
-                      stream: player.raw.stream.position,
-                      builder: (context, posSnap) => StreamBuilder<Duration?>(
-                        stream: player.raw.stream.duration,
-                        builder: (context, durSnap) {
-                          final pos = posSnap.data ?? Duration.zero;
-                          final dur = durSnap.data ?? Duration.zero;
-                          return Text(
-                              idle ? 'idle' : '${fmtDuration(pos)} / ${fmtDuration(dur)}',
-                              style: Theme.of(context).textTheme.bodySmall);
-                        },
+                    if (!idle && api != null && coverId != null)
+                      InkWell(
+                        mouseCursor: SystemMouseCursors.click,
+                        onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const NowPlayingPage())),
+                        child: Cover(
+                            url: api.coverUrl(coverId, size: 100), size: 48, radius: 6),
+                      )
+                    else
+                      HuskyMascot(size: 48, happy: playing),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                              idle
+                                  ? 'Nothing playing — pick a song'
+                                  : (player.currentLabel ?? ''),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w600)),
+                          StreamBuilder<Duration>(
+                            stream: player.raw.stream.position,
+                            builder: (context, posSnap) => StreamBuilder<Duration?>(
+                              stream: player.raw.stream.duration,
+                              builder: (context, durSnap) {
+                                final pos = posSnap.data ?? Duration.zero;
+                                final dur = durSnap.data ?? Duration.zero;
+                                return Text(
+                                    idle
+                                        ? 'idle'
+                                        : '${fmtDuration(pos)} / ${fmtDuration(dur)}',
+                                    style: Theme.of(context).textTheme.bodySmall);
+                              },
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    if (song != null)
+                      IconButton(
+                        tooltip: starred ? 'Unlike' : 'Like',
+                        icon: Icon(starred ? Symbols.favorite : Symbols.favorite_border,
+                            color: starred ? Colors.pinkAccent : null),
+                        onPressed: () => player.toggleStar(song),
+                      ),
+                    if (song != null && api != null)
+                      IconButton(
+                        tooltip: downloaded ? 'Downloaded' : 'Download',
+                        icon: Icon(downloaded ? Symbols.download_done : Symbols.download,
+                            color: downloaded ? Colors.green : null),
+                        onPressed: downloaded
+                            ? null
+                            : () async {
+                                final ok = await offline.downloadTrack(api, song);
+                                if (context.mounted && !ok) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('Download failed')));
+                                }
+                              },
+                      ),
                   ],
                 ),
               ),
-              if (song != null)
-                IconButton(
-                  tooltip: starred ? 'Unlike' : 'Like',
-                  icon: Icon(starred ? Symbols.favorite : Symbols.favorite_border,
-                      color: starred ? Colors.pinkAccent : null),
-                  onPressed: () => player.toggleStar(song),
-                ),
-              if (song != null && api != null)
-                IconButton(
-                  tooltip: downloaded ? 'Downloaded' : 'Download',
-                  icon: Icon(downloaded ? Symbols.download_done : Symbols.download,
-                      color: downloaded ? Colors.green : null),
-                  onPressed: downloaded
-                      ? null
-                      : () async {
-                          final ok = await offline.downloadTrack(api, song);
-                          if (context.mounted && !ok) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Download failed')));
-                          }
-                        },
-                ),
-          Expanded(
-            child: Center(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: 'Shuffle',
-                    icon: Icon(player.shuffle ? Symbols.shuffle_on : Symbols.shuffle),
-                    color:
-                        player.shuffle ? Theme.of(context).colorScheme.primary : null,
-                    onPressed: player.toggleShuffle,
+              Expanded(
+                child: Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Shuffle',
+                        icon: Icon(
+                            player.shuffle ? Symbols.shuffle_on : Symbols.shuffle),
+                        color: player.shuffle
+                            ? Theme.of(context).colorScheme.primary
+                            : null,
+                        onPressed: player.toggleShuffle,
+                      ),
+                      IconButton(
+                          tooltip: 'Previous',
+                          icon: const Icon(Symbols.skip_previous),
+                          onPressed: player.prev),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                            shape: const CircleBorder(),
+                            padding: const EdgeInsets.all(12)),
+                        onPressed: player.toggle,
+                        child: Icon(playing ? Symbols.pause : Symbols.play_arrow),
+                      ),
+                      IconButton(
+                          tooltip: 'Next',
+                          icon: const Icon(Symbols.skip_next),
+                          onPressed: player.next),
+                    ],
                   ),
-                  IconButton(
-                      tooltip: 'Previous',
-                      icon: const Icon(Symbols.skip_previous),
-                      onPressed: player.prev),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                        shape: const CircleBorder(),
-                        padding: const EdgeInsets.all(12)),
-                    onPressed: player.toggle,
-                    child: Icon(playing ? Symbols.pause : Symbols.play_arrow),
-                  ),
-                  IconButton(
-                      tooltip: 'Next',
-                      icon: const Icon(Symbols.skip_next),
-                      onPressed: player.next),
-                ],
-              ),
-            ),
-          ),
-              const SizedBox(width: 8),
-              const Icon(Symbols.volume_up, size: 20),
-              SizedBox(
-                width: 120,
-                child: Slider(
-                  value: player.volume,
-                  onChanged: (v) => player.setVolume(v),
                 ),
               ),
-              IconButton(
-                tooltip: 'Lyrics',
-                icon: const Icon(Symbols.lyrics),
-                onPressed: song == null
-                    ? null
-                    : () async {
-                        final lyrics = await api!.getLyrics(song['id'] as String);
-                        if (!context.mounted) return;
-                        showDialog(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: Text('${song['title'] ?? 'Lyrics'}'),
-                            content: SingleChildScrollView(
-                              child:
-                                  Text(lyrics.isEmpty ? 'No lyrics found.' : lyrics),
-                            ),
-                            actions: [
-                              TextButton(
-                                  onPressed: () => Navigator.pop(ctx),
-                                  child: const Text('Close')),
-                            ],
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Symbols.volume_up, size: 20),
+                        SizedBox(
+                          width: 120,
+                          child: Slider(
+                            value: player.volume,
+                            onChanged: (v) => player.setVolume(v),
                           ),
-                        );
-                      },
-              ),
-              IconButton(
-                tooltip: 'Queue',
-                icon: const Icon(Symbols.queue_music),
-                onPressed: () => showModalBottomSheet(
-                  context: context,
-                  builder: (_) => const QueueSheet(),
+                        ),
+                        IconButton(
+                          tooltip: 'Lyrics',
+                          icon: const Icon(Symbols.lyrics),
+                          onPressed: song == null
+                              ? null
+                              : () async {
+                                  final lyrics =
+                                      await api!.getLyrics(song['id'] as String);
+                                  if (!context.mounted) return;
+                                  showDialog(
+                                    context: context,
+                                    builder: (ctx) => AlertDialog(
+                                      title: Text('${song['title'] ?? 'Lyrics'}'),
+                                      content: SingleChildScrollView(
+                                        child: Text(lyrics.isEmpty
+                                            ? 'No lyrics found.'
+                                            : lyrics),
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                            onPressed: () => Navigator.pop(ctx),
+                                            child: const Text('Close')),
+                                      ],
+                                    ),
+                                  );
+                                },
+                        ),
+                        IconButton(
+                          tooltip: 'Queue',
+                          icon: const Icon(Symbols.queue_music),
+                          onPressed: () => showModalBottomSheet(
+                            context: context,
+                            builder: (_) => const QueueSheet(),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
-        ],
+      ],
       ),
     );
   }

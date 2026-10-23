@@ -134,7 +134,6 @@ class _PlaylistPageState extends State<PlaylistPage> {
   Widget build(BuildContext context) {
     final player = context.watch<PlayerController>();
     final api = player.api!;
-    final coverId = (widget.playlist['coverArt'] ?? widget.playlist['id']).toString();
     return Scaffold(
       appBar: AppBar(title: Text('${widget.playlist['name'] ?? 'Playlist'}')),
       body: FutureBuilder<Map<String, dynamic>>(
@@ -152,7 +151,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
               CollectionBanner(
                 title: '${widget.playlist['name'] ?? 'Playlist'}',
                 stats: '${songs.length} tracks · ${fmtDuration(total)}',
-                coverUrl: api.coverUrl(coverId, size: 400),
+                coverUrl: randomCover(api, songs),
                 onPlayAll: songs.isEmpty ? null : () => player.playSongs(songs),
                 onDownloadAll: songs.isEmpty
                     ? null

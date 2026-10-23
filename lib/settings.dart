@@ -59,17 +59,21 @@ class TableConfig {
     this.thumb = 'big',
   }) : columns = columns ??
             const ['index', 'cover', 'title', 'artist', 'album', 'year', 'format', 'bitrate', 'duration', 'liked'],
-       widths = widths ?? {
+       widths = widths ??
+        {
           'index': 36,
           'cover': 48,
+          'title': 220,
+          'artist': 160,
+          'album': 180,
           'year': 52,
+          'genre': 120,
           'format': 64,
           'codec': 70,
           'bitrate': 76,
           'duration': 52,
           'liked': 48,
         };
-
   String display;
   String pagination;
   int pageSize;

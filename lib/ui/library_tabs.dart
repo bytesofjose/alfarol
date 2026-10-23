@@ -40,6 +40,7 @@ class _SongsTabState extends State<SongsTab> {
             title: 'Songs',
             stats:
                 '${songs.length} downloaded track${songs.length == 1 ? '' : 's'} · ${fmtDuration(songs.fold(Duration.zero, (d, s) => d + Duration(seconds: ((s['duration'] ?? 0) as num).toInt())))}',
+            coverUrl: randomCover(player.api, songs),
             onPlayAll: () => player.playSongs(songs),
           ),
           Expanded(
@@ -67,6 +68,7 @@ class _SongsTabState extends State<SongsTab> {
             CollectionBanner(
               title: 'Songs',
               stats: '${songs.length} tracks · ${fmtDuration(total)}',
+              coverUrl: randomCover(player.api, songs),
               onPlayAll: songs.isEmpty ? null : () => player.playSongs(songs),
               onDownloadAll: songs.isEmpty
                   ? null
@@ -232,6 +234,7 @@ class _FavoritesTabState extends State<FavoritesTab> {
               CollectionBanner(
                 title: 'Favorites',
                 stats: '${songs.length} liked track${songs.length == 1 ? '' : 's'} · ${fmtDuration(total)}',
+                coverUrl: randomCover(player.api, songs),
                 onPlayAll: () => player.playSongs(songs),
                 onDownloadAll: () async {
                   final off = context.read<OfflineStore>();
