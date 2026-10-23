@@ -3,6 +3,10 @@ import 'package:media_kit/media_kit.dart';
 import 'package:provider/provider.dart';
 import 'api/subsonic_api.dart';
 import 'player/player_controller.dart';
+import 'ui/widgets.dart';
+import 'ui/home_tab.dart';
+import 'ui/library_tabs.dart';
+import 'ui/collections.dart';
 import 'widgets/husky_mascot.dart';
 
 void main() async {
@@ -30,13 +34,6 @@ class AlfarolApp extends StatelessWidget {
       home: const ConnectPage(),
     );
   }
-}
-
-String fmtDuration(Duration d) {
-  final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
-  final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-  final h = d.inHours;
-  return h > 0 ? '$h:$m:$s' : '$m:$s';
 }
 
 // ---------- Connect (centered X + Y) ----------
@@ -74,7 +71,7 @@ class _ConnectPageState extends State<ConnectPage> {
       }
       context.read<PlayerController>().attach(api);
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const HomeShell()),
+        MaterialPageRoute(builder: (_) => const Shell()),
       );
     } catch (e) {
       if (mounted) setState(() => error = '$e');
@@ -132,545 +129,436 @@ class _ConnectPageState extends State<ConnectPage> {
   }
 }
 
-// ---------- Shell with tabs ----------
+// ---------- Shell: sidebar + topbar + bottom bar ----------
 
-class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+enum Section { home, radio, folders, songs, favorites, albums, artists, settings }
 
-  @override
-  State<HomeShell> createState() => _HomeShellState();
-}
-
-class _HomeShellState extends State<HomeShell> {
-  int index = 0;
+class Shell extends StatefulWidget {
+  const Shell({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final player = context.watch<PlayerController>();
-    final pages = const [HomeTab(), ArtistsTab(), SearchTab(), SettingsTab()];
-    return Scaffold(
-      appBar: AppBar(
-        leading: const Padding(padding: EdgeInsets.all(8), child: HuskyMascot(size: 40, happy: true)),
-        title: const Text('Alfarol'),
-      ),
-      body: pages[index],
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (player.currentLabel != null) MiniPlayer(onTap: () => _openNowPlaying(context)),
-          NavigationBar(
-            selectedIndex: index,
-            onDestinationSelected: (i) => setState(() => index = i),
-            destinations: const [
-              NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-              NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: 'Artists'),
-              NavigationDestination(icon: Icon(Icons.search_outlined), selectedIcon: Icon(Icons.search), label: 'Search'),
-              NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: 'Settings'),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _openNowPlaying(BuildContext context) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NowPlayingPage()));
-  }
+  State<Shell> createState() => _ShellState();
 }
 
-// ---------- Shared widgets ----------
-
-class Cover extends StatelessWidget {
-  const Cover({super.key, required this.url, this.size = 56, this.radius = 8});
-
-  final String url;
-  final double size;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: Image.network(
-        url,
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => Container(
-          width: size,
-          height: size,
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          child: const Icon(Icons.album_outlined),
-        ),
-      ),
-    );
-  }
-}
-
-class AlbumCard extends StatelessWidget {
-  const AlbumCard({super.key, required this.album, this.onTap});
-
-  final Map<String, dynamic> album;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final player = context.read<PlayerController>();
-    final api = player.api!;
-    final coverId = (album['coverArt'] ?? album['id']).toString();
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AspectRatio(
-            aspectRatio: 1,
-            child: Cover(url: api.coverUrl(coverId), size: double.infinity, radius: 12),
-          ),
-          const SizedBox(height: 6),
-          Text('${album['name'] ?? '?'}', maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w600)),
-          Text('${album['artist'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall),
-        ],
-      ),
-    );
-  }
-}
-
-void openAlbum(BuildContext context, Map<String, dynamic> album) {
-  Navigator.of(context).push(MaterialPageRoute(builder: (_) => AlbumPage(album: album)));
-}
-
-class MiniPlayer extends StatelessWidget {
-  const MiniPlayer({super.key, required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final player = context.watch<PlayerController>();
-    final api = player.api;
-    final coverId = player.currentCoverId;
-    final playing = player.stateLabel == 'playing';
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
-        ),
-        child: Row(
-          children: [
-            if (api != null && coverId != null)
-              Cover(url: api.coverUrl(coverId, size: 100), size: 44)
-            else
-              const HuskyMascot(size: 44, happy: true),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(player.currentLabel ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
-                  Text(player.stateLabel, style: Theme.of(context).textTheme.bodySmall),
-                ],
-              ),
-            ),
-            IconButton(icon: const Icon(Icons.skip_previous), onPressed: player.prev),
-            IconButton(
-              icon: Icon(playing ? Icons.pause_circle_filled : Icons.play_circle_fill, size: 36),
-              onPressed: player.toggle,
-            ),
-            IconButton(icon: const Icon(Icons.skip_next), onPressed: player.next),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ---------- Home tab ----------
-
-class HomeTab extends StatefulWidget {
-  const HomeTab({super.key});
-
-  @override
-  State<HomeTab> createState() => _HomeTabState();
-}
-
-class _HomeTabState extends State<HomeTab> {
-  late Future<List<Map<String, dynamic>>> _future;
+class _ShellState extends State<Shell> {
+  Section section = Section.home;
+  final searchCtl = TextEditingController();
+  bool playlistsOpen = true;
+  Future<List<Map<String, dynamic>>>? _playlistsFuture;
 
   @override
   void initState() {
     super.initState();
-    _future = context.read<PlayerController>().api!.getAlbumList();
+    _reloadPlaylists();
+  }
+
+  void _reloadPlaylists() {
+    _playlistsFuture = context.read<PlayerController>().api!.getPlaylists();
+    setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _future,
-      builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snap.hasError) {
-          return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+    final wide = MediaQuery.of(context).size.width > 800;
+    return Scaffold(
+      body: Column(
+        children: [
+          TopBar(
+            searchCtl: searchCtl,
+            onSearch: (q) => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => SearchPage(initial: q))),
+          ),
+          Expanded(
+            child: Row(
               children: [
-                Text('Failed to load: ${snap.error}'),
-                const SizedBox(height: 8),
-                FilledButton(
-                  onPressed: () => setState(() {
-                    _future = context.read<PlayerController>().api!.getAlbumList();
-                  }),
-                  child: const Text('Retry'),
-                ),
+                if (wide)
+                  Sidebar(
+                    section: section,
+                    playlistsFuture: _playlistsFuture,
+                    playlistsOpen: playlistsOpen,
+                    onTogglePlaylists: () => setState(() => playlistsOpen = !playlistsOpen),
+                    onSection: (s) => setState(() => section = s),
+                    onPlaylist: (p) => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => PlaylistPage(playlist: p))),
+                    onPlaylistsChanged: _reloadPlaylists,
+                  ),
+                Expanded(child: _content()),
               ],
             ),
-          );
-        }
-        final albums = snap.data ?? [];
-        if (albums.isEmpty) return const Center(child: Text('No albums found'));
-        return RefreshIndicator(
-          onRefresh: () async => setState(() {
-            _future = context.read<PlayerController>().api!.getAlbumList();
-          }),
-          child: GridView.builder(
-            padding: const EdgeInsets.all(12),
-            gridDelegate:
-                const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 180, childAspectRatio: 0.78, crossAxisSpacing: 12, mainAxisSpacing: 12),
-            itemCount: albums.length,
-            itemBuilder: (_, i) => AlbumCard(album: albums[i], onTap: () => openAlbum(context, albums[i])),
           ),
-        );
-      },
+          const PlayerBar(),
+          if (!wide)
+            NavigationBar(
+              selectedIndex: Section.values.indexOf(section).clamp(0, 6),
+              onDestinationSelected: (i) => setState(() => section = Section.values[i]),
+              destinations: const [
+                NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+                NavigationDestination(icon: Icon(Icons.radio_outlined), selectedIcon: Icon(Icons.radio), label: 'Radio'),
+                NavigationDestination(icon: Icon(Icons.folder_outlined), selectedIcon: Icon(Icons.folder), label: 'Folders'),
+                NavigationDestination(icon: Icon(Icons.music_note_outlined), selectedIcon: Icon(Icons.music_note), label: 'Songs'),
+                NavigationDestination(icon: Icon(Icons.favorite_outline), selectedIcon: Icon(Icons.favorite), label: 'Fav'),
+                NavigationDestination(icon: Icon(Icons.album_outlined), selectedIcon: Icon(Icons.album), label: 'Albums'),
+                NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: 'Artists'),
+              ],
+            ),
+        ],
+      ),
     );
   }
-}
 
-// ---------- Album detail ----------
-
-class AlbumPage extends StatefulWidget {
-  const AlbumPage({super.key, required this.album});
-
-  final Map<String, dynamic> album;
-
-  @override
-  State<AlbumPage> createState() => _AlbumPageState();
-}
-
-class _AlbumPageState extends State<AlbumPage> {
-  late Future<List<Map<String, dynamic>>> _future;
-
-  @override
-  void initState() {
-    super.initState();
-    _future = context
-        .read<PlayerController>()
-        .api!
-        .getAlbumSongs(widget.album['id'] as String);
+  Widget _content() {
+    return switch (section) {
+      Section.home => const HomeTab(),
+      Section.radio => const RadioTab(),
+      Section.folders => const FoldersTab(),
+      Section.songs => const SongsTab(),
+      Section.favorites => const FavoritesTab(),
+      Section.albums => const AlbumsTab(),
+      Section.artists => const ArtistsTab(),
+      Section.settings => const SettingsPane(),
+    };
   }
+}
+
+class TopBar extends StatelessWidget {
+  const TopBar({super.key, required this.searchCtl, required this.onSearch});
+
+  final TextEditingController searchCtl;
+  final void Function(String q) onSearch;
 
   @override
   Widget build(BuildContext context) {
     final player = context.watch<PlayerController>();
-    final api = player.api!;
-    final coverId = (widget.album['coverArt'] ?? widget.album['id']).toString();
-    return Scaffold(
-      appBar: AppBar(title: Text('${widget.album['name'] ?? 'Album'}')),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
-        future: _future,
-        builder: (context, snap) {
-          if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snap.hasError) return Center(child: Text('Failed: ${snap.error}'));
-          final songs = snap.data ?? [];
-          return ListView.builder(
-            itemCount: songs.length + 1,
-            itemBuilder: (_, i) {
-              if (i == 0) {
-                return Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.maybePop(context),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: TextField(
+              controller: searchCtl,
+              decoration: InputDecoration(
+                hintText: 'Songs, artists and more',
+                prefixIcon: const Icon(Icons.search),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(20)),
+                contentPadding: const EdgeInsets.symmetric(vertical: 8),
+              ),
+              onSubmitted: onSearch,
+            ),
+          ),
+          const Spacer(),
+          Chip(
+            avatar: const CircleAvatar(child: Text('N', style: TextStyle(fontSize: 12))),
+            label: Text(Uri.tryParse(player.api?.baseUrl ?? '')?.host ?? 'server'),
+          ),
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Reload',
+            onPressed: () => (context as Element).markNeedsBuild(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class Sidebar extends StatelessWidget {
+  const Sidebar({
+    super.key,
+    required this.section,
+    required this.playlistsFuture,
+    required this.playlistsOpen,
+    required this.onTogglePlaylists,
+    required this.onSection,
+    required this.onPlaylist,
+    required this.onPlaylistsChanged,
+  });
+
+  final Section section;
+  final Future<List<Map<String, dynamic>>>? playlistsFuture;
+  final bool playlistsOpen;
+  final VoidCallback onTogglePlaylists;
+  final void Function(Section s) onSection;
+  final void Function(Map<String, dynamic> p) onPlaylist;
+  final VoidCallback onPlaylistsChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget item(Section s, IconData icon, String label) => ListTile(
+          dense: true,
+          selected: section == s,
+          selectedTileColor: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.4),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          leading: Icon(icon),
+          title: Text(label),
+          onTap: () => onSection(s),
+        );
+    return Container(
+      width: 250,
+      decoration: BoxDecoration(
+        border: Border(right: BorderSide(color: Theme.of(context).dividerColor)),
+      ),
+      child: Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(12),
+            child: Row(
+              children: [
+                HuskyMascot(size: 36, happy: true),
+                SizedBox(width: 8),
+                Text('Alfarol', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(12, 4, 12, 4),
+                  child: Text('Discover', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+                item(Section.home, Icons.home_outlined, 'Home'),
+                item(Section.radio, Icons.radio_outlined, 'Radio'),
+                item(Section.folders, Icons.folder_outlined, 'Folders'),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(12, 12, 12, 4),
+                  child: Text('My Music', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+                item(Section.songs, Icons.music_note_outlined, 'Songs'),
+                item(Section.favorites, Icons.favorite_outline, 'Favorites'),
+                item(Section.albums, Icons.album_outlined, 'Albums'),
+                item(Section.artists, Icons.people_outline, 'Artists'),
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.queue_music_outlined),
+                  title: const Text('Playlists', style: TextStyle(fontWeight: FontWeight.bold)),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Cover(url: api.coverUrl(coverId, size: 400), size: 120, radius: 12),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('${widget.album['name'] ?? ''}',
-                                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                            Text('${widget.album['artist'] ?? ''}'),
-                            Text('${songs.length} tracks',
-                                style: Theme.of(context).textTheme.bodySmall),
-                            const SizedBox(height: 8),
-                            FilledButton.icon(
-                              onPressed: songs.isEmpty ? null : () => player.playSongs(songs),
-                              icon: const Icon(Icons.play_arrow),
-                              label: const Text('Play all'),
+                      IconButton(
+                        icon: const Icon(Icons.add, size: 18),
+                        onPressed: () async {
+                          final api = context.read<PlayerController>().api!;
+                          final name = TextEditingController();
+                          final ok = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('New playlist'),
+                              content: TextField(
+                                  controller: name,
+                                  decoration: const InputDecoration(labelText: 'Name'),
+                                  autofocus: true),
+                              actions: [
+                                TextButton(
+                                    onPressed: () => Navigator.pop(ctx, false),
+                                    child: const Text('Cancel')),
+                                FilledButton(
+                                    onPressed: () => Navigator.pop(ctx, true),
+                                    child: const Text('Create')),
+                              ],
                             ),
-                          ],
-                        ),
+                          );
+                          if (ok == true && name.text.trim().isNotEmpty) {
+                            await api.createPlaylist(name.text.trim());
+                            onPlaylistsChanged();
+                          }
+                        },
+                      ),
+                      IconButton(
+                        icon: Icon(playlistsOpen ? Icons.expand_less : Icons.expand_more, size: 18),
+                        onPressed: onTogglePlaylists,
                       ),
                     ],
                   ),
-                );
-              }
-              final s = songs[i - 1];
-              final dur = (s['duration'] is num) ? Duration(seconds: (s['duration'] as num).toInt()) : null;
-              final isCurrent = player.currentSong?['id'] == s['id'];
-              return ListTile(
-                selected: isCurrent,
-                leading: Text('$i', style: Theme.of(context).textTheme.bodySmall),
-                title: Text('${s['title'] ?? '?'}'),
-                subtitle: Text('${s['artist'] ?? ''}'),
-                trailing: Text(dur != null ? fmtDuration(dur) : ''),
-                onTap: () => player.playSongs(songs, start: i - 1),
-              );
-            },
-          );
-        },
-      ),
-      bottomNavigationBar: player.currentLabel != null
-          ? MiniPlayer(onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const NowPlayingPage())))
-          : null,
-    );
-  }
-}
-
-// ---------- Artists tab ----------
-
-class ArtistsTab extends StatefulWidget {
-  const ArtistsTab({super.key});
-
-  @override
-  State<ArtistsTab> createState() => _ArtistsTabState();
-}
-
-class _ArtistsTabState extends State<ArtistsTab> {
-  late Future<List<Map<String, dynamic>>> _future;
-
-  @override
-  void initState() {
-    super.initState();
-    _future = context.read<PlayerController>().api!.getArtists();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _future,
-      builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snap.hasError) return Center(child: Text('Failed: ${snap.error}'));
-        final artists = snap.data ?? [];
-        return ListView.builder(
-          itemCount: artists.length,
-          itemBuilder: (_, i) {
-            final a = artists[i];
-            return ListTile(
-              leading: CircleAvatar(child: Text('${a['name'] ?? '?'}'.characters.firstOrNull ?? '?')),
-              title: Text('${a['name'] ?? '?'}'),
-              subtitle: Text('${a['albumCount'] ?? 0} albums'),
-              onTap: () => Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => ArtistPage(artist: a))),
-            );
-          },
-        );
-      },
-    );
-  }
-}
-
-class ArtistPage extends StatefulWidget {
-  const ArtistPage({super.key, required this.artist});
-
-  final Map<String, dynamic> artist;
-
-  @override
-  State<ArtistPage> createState() => _ArtistPageState();
-}
-
-class _ArtistPageState extends State<ArtistPage> {
-  late Future<List<Map<String, dynamic>>> _future;
-
-  @override
-  void initState() {
-    super.initState();
-    _future = context
-        .read<PlayerController>()
-        .api!
-        .getArtistAlbums(widget.artist['id'] as String);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text('${widget.artist['name'] ?? 'Artist'}')),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
-        future: _future,
-        builder: (context, snap) {
-          if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snap.hasError) return Center(child: Text('Failed: ${snap.error}'));
-          final albums = snap.data ?? [];
-          return GridView.builder(
-            padding: const EdgeInsets.all(12),
-            gridDelegate:
-                const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 180, childAspectRatio: 0.78, crossAxisSpacing: 12, mainAxisSpacing: 12),
-            itemCount: albums.length,
-            itemBuilder: (_, i) => AlbumCard(album: albums[i], onTap: () => openAlbum(context, albums[i])),
-          );
-        },
-      ),
-    );
-  }
-}
-
-// ---------- Search tab ----------
-
-class SearchTab extends StatefulWidget {
-  const SearchTab({super.key});
-
-  @override
-  State<SearchTab> createState() => _SearchTabState();
-}
-
-class _SearchTabState extends State<SearchTab> {
-  final query = TextEditingController();
-  Future<Map<String, List<Map<String, dynamic>>>>? _future;
-
-  void _run() {
-    final q = query.text.trim();
-    if (q.isEmpty) return;
-    setState(() => _future = context.read<PlayerController>().api!.search(q));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final player = context.watch<PlayerController>();
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: TextField(
-            controller: query,
-            decoration: InputDecoration(
-              hintText: 'Songs, albums, artists…',
-              prefixIcon: const Icon(Icons.search),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
-            ),
-            onSubmitted: (_) => _run(),
-          ),
-        ),
-        Expanded(
-          child: _future == null
-              ? const Center(child: Text('Search your husky library'))
-              : FutureBuilder<Map<String, List<Map<String, dynamic>>>>(
-                  future: _future,
-                  builder: (context, snap) {
-                    if (snap.connectionState == ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    if (snap.hasError) return Center(child: Text('Failed: ${snap.error}'));
-                    final data = snap.data ?? {};
-                    final songs = data['songs'] ?? [];
-                    final albums = data['albums'] ?? [];
-                    final artists = data['artists'] ?? [];
-                    if (songs.isEmpty && albums.isEmpty && artists.isEmpty) {
-                      return const Center(child: Text('No results'));
-                    }
-                    return ListView(
-                      children: [
-                        if (songs.isNotEmpty) ...[
-                          const ListTile(title: Text('Songs', style: TextStyle(fontWeight: FontWeight.bold))),
-                          for (final s in songs)
-                            ListTile(
-                              title: Text('${s['title'] ?? '?'}'),
-                              subtitle: Text('${s['artist'] ?? ''} — ${s['album'] ?? ''}'),
-                              trailing: const Icon(Icons.play_arrow),
-                              onTap: () => player.playSongs(songs, start: songs.indexOf(s)),
-                            ),
-                        ],
-                        if (albums.isNotEmpty) ...[
-                          const ListTile(title: Text('Albums', style: TextStyle(fontWeight: FontWeight.bold))),
-                          for (final a in albums)
-                            ListTile(
-                              title: Text('${a['name'] ?? a['title'] ?? '?'}'),
-                              subtitle: Text('${a['artist'] ?? ''}'),
-                              trailing: const Icon(Icons.album_outlined),
-                              onTap: () => openAlbum(context, a),
-                            ),
-                        ],
-                        if (artists.isNotEmpty) ...[
-                          const ListTile(title: Text('Artists', style: TextStyle(fontWeight: FontWeight.bold))),
-                          for (final a in artists)
-                            ListTile(
-                              title: Text('${a['name'] ?? '?'}'),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute(builder: (_) => ArtistPage(artist: a))),
-                            ),
-                        ],
-                      ],
-                    );
-                  },
                 ),
-        ),
-      ],
+                if (playlistsOpen)
+                  FutureBuilder<List<Map<String, dynamic>>>(
+                    future: playlistsFuture,
+                    builder: (context, snap) {
+                      final lists = snap.data ?? [];
+                      return Column(
+                        children: [
+                          for (final p in lists)
+                            ListTile(
+                              dense: true,
+                              leading: const Icon(Icons.playlist_play_outlined, size: 20),
+                              title: Text('${p['name'] ?? '?'}',
+                                  maxLines: 1, overflow: TextOverflow.ellipsis),
+                              onTap: () => onPlaylist(p),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ),
+          ListTile(
+            dense: true,
+            selected: section == Section.settings,
+            leading: const Icon(Icons.settings_outlined),
+            title: const Text('Settings'),
+            onTap: () => onSection(Section.settings),
+          ),
+        ],
+      ),
     );
   }
 }
 
-// ---------- Settings tab ----------
+// ---------- Bottom player bar ----------
 
-class SettingsTab extends StatelessWidget {
-  const SettingsTab({super.key});
+class PlayerBar extends StatelessWidget {
+  const PlayerBar({super.key});
 
   @override
   Widget build(BuildContext context) {
     final player = context.watch<PlayerController>();
     final api = player.api;
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const Center(child: HuskyMascot(size: 96)),
-        const SizedBox(height: 12),
-        ListTile(
-          leading: const Icon(Icons.dns_outlined),
-          title: const Text('Server'),
-          subtitle: Text(api?.baseUrl ?? ''),
-        ),
-        ListTile(
-          leading: const Icon(Icons.person_outline),
-          title: const Text('User'),
-          subtitle: Text(api?.username ?? ''),
-        ),
-        const SizedBox(height: 16),
-        OutlinedButton.icon(
-          onPressed: () {
-            player.detach();
-            Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(builder: (_) => const ConnectPage()),
-              (_) => false,
-            );
+    final song = player.currentSong;
+    final playing = player.stateLabel == 'playing';
+    if (player.currentLabel == null && player.radioLabel == null) {
+      return const SizedBox.shrink();
+    }
+    final coverId = player.currentCoverId;
+    final starred = song != null && song['starred'] != null;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
+      ),
+      child: Row(
+        children: [
+          if (api != null && coverId != null)
+            InkWell(
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const NowPlayingPage())),
+              child: Cover(url: api.coverUrl(coverId, size: 100), size: 48, radius: 6),
+            )
+          else
+            const HuskyMascot(size: 48),
+          const SizedBox(width: 10),
+          Expanded(
+            flex: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(player.currentLabel ?? '',
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                StreamBuilder<Duration>(
+                  stream: player.raw.stream.position,
+                  builder: (context, posSnap) => StreamBuilder<Duration?>(
+                    stream: player.raw.stream.duration,
+                    builder: (context, durSnap) {
+                      final pos = posSnap.data ?? Duration.zero;
+                      final dur = durSnap.data ?? Duration.zero;
+                      return Text('${fmtDuration(pos)} / ${fmtDuration(dur)}',
+                          style: Theme.of(context).textTheme.bodySmall);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (song != null)
+            IconButton(
+              icon: Icon(starred ? Icons.favorite : Icons.favorite_border,
+                  color: starred ? Colors.pinkAccent : null),
+              onPressed: () => player.toggleStar(song),
+            ),
+          IconButton(
+            icon: Icon(player.shuffle ? Icons.shuffle_on : Icons.shuffle),
+            color: player.shuffle ? Theme.of(context).colorScheme.primary : null,
+            onPressed: player.toggleShuffle,
+          ),
+          IconButton(icon: const Icon(Icons.skip_previous), onPressed: player.prev),
+          FilledButton(
+            style: FilledButton.styleFrom(shape: const CircleBorder(), padding: const EdgeInsets.all(12)),
+            onPressed: player.toggle,
+            child: Icon(playing ? Icons.pause : Icons.play_arrow),
+          ),
+          IconButton(icon: const Icon(Icons.skip_next), onPressed: player.next),
+          const SizedBox(width: 8),
+          const Icon(Icons.volume_up, size: 20),
+          SizedBox(
+            width: 120,
+            child: Slider(
+              value: player.volume,
+              onChanged: (v) => player.setVolume(v),
+            ),
+          ),
+          TextButton(
+            onPressed: song == null
+                ? null
+                : () async {
+                    final lyrics = await api!.getLyrics(song['id'] as String);
+                    if (!context.mounted) return;
+                    showDialog(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: Text('${song['title'] ?? 'Lyrics'}'),
+                        content: SingleChildScrollView(
+                          child: Text(lyrics.isEmpty ? 'No lyrics found.' : lyrics),
+                        ),
+                        actions: [
+                          TextButton(
+                              onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+                        ],
+                      ),
+                    );
+                  },
+            child: const Text('LRC'),
+          ),
+          IconButton(
+            icon: const Icon(Icons.queue_music),
+            onPressed: () => showModalBottomSheet(
+              context: context,
+              builder: (_) => const QueueSheet(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class QueueSheet extends StatelessWidget {
+  const QueueSheet({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final player = context.watch<PlayerController>();
+    if (player.queue.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(24),
+        child: Text('Queue is empty'),
+      );
+    }
+    return ListView.builder(
+      itemCount: player.queue.length,
+      itemBuilder: (_, i) {
+        final s = player.queue[i];
+        return ListTile(
+          dense: true,
+          selected: i == player.queueIndex,
+          title: Text('${s['title'] ?? '?'}', maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text('${s['artist'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis),
+          onTap: () {
+            player.playSongs(player.queue, start: i);
+            Navigator.pop(context);
           },
-          icon: const Icon(Icons.logout),
-          label: const Text('Disconnect'),
-        ),
-      ],
+        );
+      },
     );
   }
 }
@@ -739,33 +627,70 @@ class NowPlayingPage extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
+                if (song != null)
+                  IconButton(
+                    icon: Icon((song['starred'] != null) ? Icons.favorite : Icons.favorite_border,
+                        color: (song['starred'] != null) ? Colors.pinkAccent : null),
+                    onPressed: () => player.toggleStar(song),
+                  ),
                 IconButton(iconSize: 40, icon: const Icon(Icons.skip_previous), onPressed: player.prev),
-                IconButton(
-                  iconSize: 64,
-                  icon: Icon(playing ? Icons.pause_circle_filled : Icons.play_circle_fill),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                      shape: const CircleBorder(), padding: const EdgeInsets.all(16)),
                   onPressed: player.toggle,
+                  child: Icon(playing ? Icons.pause : Icons.play_arrow, size: 32),
                 ),
                 IconButton(iconSize: 40, icon: const Icon(Icons.skip_next), onPressed: player.next),
+                IconButton(
+                  icon: const Icon(Icons.playlist_add),
+                  onPressed: song == null ? null : () => showAddToPlaylist(context, song),
+                ),
               ],
             ),
-            const Divider(),
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: Text('Up next', style: TextStyle(fontWeight: FontWeight.bold)),
-            ),
-            for (var i = 0; i < player.queue.length; i++)
-              ListTile(
-                dense: true,
-                selected: i == player.queueIndex,
-                title: Text('${player.queue[i]['title'] ?? '?'}',
-                    maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text('${player.queue[i]['artist'] ?? ''}',
-                    maxLines: 1, overflow: TextOverflow.ellipsis),
-                onTap: () => player.playSongs(player.queue, start: i),
-              ),
           ],
         ),
       ),
+    );
+  }
+}
+
+// ---------- Settings ----------
+
+class SettingsPane extends StatelessWidget {
+  const SettingsPane({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final player = context.watch<PlayerController>();
+    final api = player.api;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Center(child: HuskyMascot(size: 96)),
+        const SizedBox(height: 12),
+        ListTile(
+          leading: const Icon(Icons.dns_outlined),
+          title: const Text('Server'),
+          subtitle: Text(api?.baseUrl ?? ''),
+        ),
+        ListTile(
+          leading: const Icon(Icons.person_outline),
+          title: const Text('User'),
+          subtitle: Text(api?.username ?? ''),
+        ),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: () {
+            player.detach();
+            Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute(builder: (_) => const ConnectPage()),
+              (_) => false,
+            );
+          },
+          icon: const Icon(Icons.logout),
+          label: const Text('Disconnect'),
+        ),
+      ],
     );
   }
 }
