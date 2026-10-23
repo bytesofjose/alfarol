@@ -289,6 +289,7 @@ const songColumns = [
   SongColumn('bitrate', 'Bitrate', true),
   SongColumn('duration', 'Duration', true),
   SongColumn('liked', 'Fav', false),
+  SongColumn('more', '', false),
 ];
 
 dynamic _cellKey(Map<String, dynamic> s, String col) => switch (col) {
@@ -484,6 +485,7 @@ class _SongTableState extends State<SongTable> {
                     'bitrate': 76.0,
                     'duration': 52.0,
                     'liked': 48.0,
+                    'more': 48.0,
                   }[id] ??
                   48.0))
           .clamp(28.0, 600.0)
@@ -546,7 +548,7 @@ class _SongTableState extends State<SongTable> {
       final f = _flexFor(id);
       final headerLabel =
           id == 'liked' ? Center(child: label(id, def.label)) : label(id, def.label);
-      if (id == 'index' || id == 'cover') {
+      if (id == 'index' || id == 'cover' || id == 'more' || id == 'liked') {
         return SizedBox(width: _widthFor(cfg, id), child: headerLabel);
       }
       final drag = Draggable<String>(
@@ -735,6 +737,17 @@ class _SongTableState extends State<SongTable> {
                 color: starred ? Colors.pinkAccent : null),
             onPressed: api == null ? null : () => player.toggleStar(s),
           );
+        case 'more':
+          return PopupMenuButton<String>(
+            tooltip: 'More',
+            icon: const Icon(Symbols.more_vert, size: 20),
+            onSelected: (v) {
+              if (v == 'add') showAddToPlaylist(context, s);
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'add', child: Text('Add to playlist')),
+            ],
+          );
         default:
           return const SizedBox.shrink();
       }
@@ -762,16 +775,6 @@ class _SongTableState extends State<SongTable> {
               _wrapCell(cfg, cols[i], content(cols[i])),
               if (i < cols.length - 1) const SizedBox(width: 8),
             ],
-            PopupMenuButton<String>(
-              tooltip: 'More',
-              icon: const Icon(Symbols.more_vert, size: 20),
-              onSelected: (v) {
-                if (v == 'add') showAddToPlaylist(context, s);
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'add', child: Text('Add to playlist')),
-              ],
-            ),
           ],
         ),
       ),

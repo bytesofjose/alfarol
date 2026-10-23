@@ -58,7 +58,7 @@ class TableConfig {
     Map<String, double>? widths,
     this.thumb = 'big',
   }) : columns = columns ??
-            const ['index', 'cover', 'title', 'artist', 'album', 'year', 'format', 'bitrate', 'duration', 'liked'],
+            const ['index', 'cover', 'title', 'artist', 'album', 'year', 'format', 'bitrate', 'duration', 'liked', 'more'],
        widths = widths ??
         {
           'index': 36,
@@ -73,6 +73,7 @@ class TableConfig {
           'bitrate': 76,
           'duration': 52,
           'liked': 48,
+          'more': 48,
         };
   String display;
   String pagination;
@@ -178,6 +179,7 @@ class SettingsStore extends ChangeNotifier {
     if (tj != null) {
       try {
         table = TableConfig.fromJson(jsonDecode(tj) as Map<String, dynamic>);
+        if (!table.columns.contains('more')) table.columns.add('more');
       } catch (_) {}
     }
     notifyListeners();

@@ -346,7 +346,28 @@ class _ShellState extends State<Shell> {
           context.read<SettingsStore>().maxBitrate);
       context.read<PlayerController>().localPathFor =
           (id) => context.read<OfflineStore>().pathFor(id);
+      _pollNowPlaying();
     });
+  }
+
+  List<Map<String, dynamic>> _nowPlaying = [];
+
+  Future<void> _pollNowPlaying() async {
+    final api = context.read<PlayerController>().api;
+    if (api == null || !mounted) return;
+    try {
+      final all = await api.getNowPlaying();
+      final me = api.username;
+      if (!mounted) return;
+      setState(() {
+        _nowPlaying = all.where((e) {
+          final u = '${e['username'] ?? e['user'] ?? ''}';
+          return u.isNotEmpty && u != me;
+        }).toList();
+      });
+    } catch (_) {}
+    if (!mounted) return;
+    Future.delayed(const Duration(seconds: 15), _pollNowPlaying);
   }
 
   void _reloadPlaylists() {
@@ -454,6 +475,7 @@ class _ShellState extends State<Shell> {
               onBack: _goBack,
               onForward: _goForward,
               onSwitchServer: _switchServer,
+              nowPlaying: _nowPlaying,
             ),
             Expanded(
               child: Row(
@@ -531,6 +553,7 @@ class TopBar extends StatelessWidget {
     required this.onBack,
     required this.onForward,
     required this.onSwitchServer,
+    this.nowPlaying = const [],
   });
 
   final TextEditingController searchCtl;
@@ -541,6 +564,7 @@ class TopBar extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onForward;
   final Future<void> Function(ServerProfile p) onSwitchServer;
+  final List<Map<String, dynamic>> nowPlaying;
 
   @override
   Widget build(BuildContext context) {
@@ -566,10 +590,11 @@ class TopBar extends StatelessWidget {
             onPressed: canForward ? onForward : null,
           ),
           const SizedBox(width: 4),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 320),
+          SizedBox(
+            width: 320,
             child: TextField(
               controller: searchCtl,
+              mouseCursor: SystemMouseCursors.text,
               decoration: InputDecoration(
                 hintText: 'Songs, artists and more',
                 prefixIcon: const Icon(Symbols.search),
@@ -579,6 +604,65 @@ class TopBar extends StatelessWidget {
               onSubmitted: onSearch,
             ),
           ),
+          if (nowPlaying.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: () => showDialog(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: Text('Now playing (${nowPlaying.length})'),
+                    content: SizedBox(
+                      width: 420,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final e in nowPlaying)
+                            ListTile(
+                              dense: true,
+                              leading: CircleAvatar(
+                                backgroundColor: Colors.green,
+                                radius: 6,
+                              ),
+                              title: Text('${e['title'] ?? '?'}',
+                                  maxLines: 1, overflow: TextOverflow.ellipsis),
+                              subtitle: Text(
+                                  '${e['username'] ?? e['user'] ?? '?'} · ${e['artist'] ?? ''}',
+                                  maxLines: 1, overflow: TextOverflow.ellipsis),
+                            ),
+                        ],
+                      ),
+                    ),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text('Close')),
+                    ],
+                  ),
+                ),
+                child: Tooltip(
+                  message:
+                      '${nowPlaying.length} live session${nowPlaying.length == 1 ? '' : 's'}',
+                  child: Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: Colors.greenAccent.shade400,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.greenAccent.withValues(alpha: 0.9),
+                          blurRadius: 8,
+                          spreadRadius: 2,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
           const Spacer(),
           MouseRegion(
             cursor: SystemMouseCursors.click,
@@ -1167,16 +1251,18 @@ class PlayerBar extends StatelessWidget {
               ),
             ],
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
-            child: Row(
-              children: [
-                _timeLabel(context, true),
-                const SizedBox(width: 8),
-                Expanded(child: _progressBar(context)),
-                const SizedBox(width: 8),
-                _timeLabel(context, false),
-              ],
+          Center(
+            child: FractionallySizedBox(
+              widthFactor: 0.3,
+              child: Row(
+                children: [
+                  _timeLabel(context, true),
+                  const SizedBox(width: 8),
+                  Expanded(child: _progressBar(context)),
+                  const SizedBox(width: 8),
+                  _timeLabel(context, false),
+                ],
+              ),
             ),
           ),
       ],
