@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
@@ -5,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api/subsonic_api.dart';
 import 'player/player_controller.dart';
+import 'offline.dart';
 import 'settings.dart';
 import 'ui/widgets.dart';
 import 'ui/home_tab.dart';
@@ -17,11 +20,14 @@ void main() async {
   MediaKit.ensureInitialized();
   final settings = SettingsStore();
   await settings.load();
+  final offline = OfflineStore();
+  await offline.init();
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => PlayerController()),
         ChangeNotifierProvider.value(value: settings),
+        ChangeNotifierProvider.value(value: offline),
       ],
       child: const AlfarolApp(),
     ),
@@ -33,14 +39,26 @@ class AlfarolApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final themeMode = context.watch<SettingsStore>().themeMode;
+    final store = context.watch<SettingsStore>();
+    final seed = store.appTheme.seed;
+    final light = ThemeData(
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.light),
+    );
+    final dark = ThemeData(
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark),
+    );
+    final mode = switch (store.themeMode) {
+      ThemeMode.light => ThemeMode.light,
+      ThemeMode.dark => ThemeMode.dark,
+      _ => store.appTheme.dark ? ThemeMode.dark : ThemeMode.light,
+    };
     return MaterialApp(
       title: 'Alfarol',
-      theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.deepPurple),
-      darkTheme: ThemeData.dark(useMaterial3: true).copyWith(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple, brightness: Brightness.dark),
-      ),
-      themeMode: themeMode,
+      theme: light,
+      darkTheme: dark,
+      themeMode: mode,
       home: const ConnectPage(),
     );
   }
@@ -225,6 +243,8 @@ class _ShellState extends State<Shell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<PlayerController>().setMaxBitrate(
           context.read<SettingsStore>().maxBitrate);
+      context.read<PlayerController>().localPathFor =
+          (id) => context.read<OfflineStore>().pathFor(id);
     });
   }
 
@@ -239,8 +259,24 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.of(context).size.width > 800;
+    final store = context.watch<SettingsStore>();
+    final glassDecor = store.glass
+        ? BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                store.appTheme.seed.withValues(alpha: 0.35 * store.glassOpacity + 0.1),
+                Theme.of(context).colorScheme.surface,
+              ],
+            ),
+          )
+        : null;
     return Scaffold(
-      body: Column(
+      backgroundColor: store.glass ? Colors.transparent : null,
+      body: Container(
+        decoration: glassDecor,
+        child: Column(
         children: [
           const TopBar(),
           Expanded(
@@ -281,6 +317,7 @@ class _ShellState extends State<Shell> {
               ],
             ),
         ],
+        ),
       ),
     );
   }
@@ -377,6 +414,7 @@ class Sidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme;
     Widget item(Section s, IconData icon, String label, {String? tooltip}) => ListTile(
+          mouseCursor: SystemMouseCursors.click,
           dense: true,
           selected: section == s,
           selectedTileColor: color.primaryContainer.withValues(alpha: 0.4),
@@ -454,10 +492,8 @@ class Sidebar extends StatelessWidget {
                       railBtn(Section.favorites, Symbols.favorite, 'Favorites'),
                       railBtn(Section.albums, Symbols.album, 'Albums'),
                       railBtn(Section.artists, Symbols.artist, 'Artists'),
-                      const Divider(),
-                      railBtn(Section.settings, Symbols.settings, 'Settings'),
-                    ],
-                  )
+                  ],
+                )
                 : ListView(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     children: [
@@ -546,14 +582,6 @@ class Sidebar extends StatelessWidget {
                     ],
                   ),
           ),
-          if (!collapsed)
-            ListTile(
-              dense: true,
-              selected: section == Section.settings,
-              leading: const Icon(Symbols.settings),
-              title: const Text('Settings'),
-              onTap: () => onSection(Section.settings),
-            ),
         ],
       ),
     );
@@ -570,146 +598,254 @@ class PlayerBar extends StatelessWidget {
     final player = context.watch<PlayerController>();
     final api = player.api;
     final song = player.currentSong;
+    final store = context.watch<SettingsStore>();
+    final offline = context.watch<OfflineStore>();
     final playing = player.stateLabel == 'playing';
     final idle = player.currentLabel == null && player.radioLabel == null;
     final coverId = player.currentCoverId;
     final starred = song != null && song['starred'] != null;
+    final downloaded = song != null && offline.has(song['id'] as String);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
+        color: store.glass
+            ? Theme.of(context).colorScheme.surface.withValues(alpha: store.glassOpacity)
+            : Theme.of(context).colorScheme.surface,
         border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          if (!idle && api != null && coverId != null)
-            InkWell(
-              onTap: () => Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => const NowPlayingPage())),
-              child: Cover(url: api.coverUrl(coverId, size: 100), size: 48, radius: 6),
-            )
-          else
-            HuskyMascot(size: 48, happy: playing),
-          const SizedBox(width: 10),
-          Expanded(
-            flex: 3,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(idle ? 'Nothing playing — pick a song' : (player.currentLabel ?? ''),
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
-                StreamBuilder<Duration>(
-                  stream: player.raw.stream.position,
-                  builder: (context, posSnap) => StreamBuilder<Duration?>(
-                    stream: player.raw.stream.duration,
-                    builder: (context, durSnap) {
-                      final pos = posSnap.data ?? Duration.zero;
-                      final dur = durSnap.data ?? Duration.zero;
-                      return Text(idle ? 'idle' : '${fmtDuration(pos)} / ${fmtDuration(dur)}',
-                          style: Theme.of(context).textTheme.bodySmall);
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (song != null)
-            IconButton(
-              icon: Icon(starred ? Symbols.favorite : Symbols.favorite_border,
-                  color: starred ? Colors.pinkAccent : null),
-              onPressed: () => player.toggleStar(song),
-            ),
-          IconButton(
-            icon: Icon(player.shuffle ? Symbols.shuffle_on : Symbols.shuffle),
-            color: player.shuffle ? Theme.of(context).colorScheme.primary : null,
-            onPressed: player.toggleShuffle,
-          ),
-          IconButton(icon: const Icon(Symbols.skip_previous), onPressed: player.prev),
-          FilledButton(
-            style: FilledButton.styleFrom(shape: const CircleBorder(), padding: const EdgeInsets.all(12)),
-            onPressed: player.toggle,
-            child: Icon(playing ? Symbols.pause : Symbols.play_arrow),
-          ),
-          IconButton(icon: const Icon(Symbols.skip_next), onPressed: player.next),
-          const SizedBox(width: 8),
-          const Icon(Symbols.volume_up, size: 20),
-          SizedBox(
-            width: 120,
-            child: Slider(
-              value: player.volume,
-              onChanged: (v) => player.setVolume(v),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Lyrics',
-            icon: const Icon(Symbols.lyrics),
-            onPressed: song == null
-                ? null
-                : () async {
-                    final lyrics = await api!.getLyrics(song['id'] as String);
-                    if (!context.mounted) return;
-                    showDialog(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: Text('${song['title'] ?? 'Lyrics'}'),
-                        content: SingleChildScrollView(
-                          child: Text(lyrics.isEmpty ? 'No lyrics found.' : lyrics),
-                        ),
-                        actions: [
-                          TextButton(
-                              onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
-                        ],
+          StreamBuilder<Duration>(
+            stream: player.raw.stream.position,
+            builder: (context, posSnap) => StreamBuilder<Duration?>(
+              stream: player.raw.stream.duration,
+              builder: (context, durSnap) {
+                final pos = posSnap.data ?? Duration.zero;
+                final dur = durSnap.data ?? Duration.zero;
+                final frac = dur.inMilliseconds <= 0
+                    ? 0.0
+                    : (pos.inMilliseconds / dur.inMilliseconds).clamp(0.0, 1.0);
+                final color = Theme.of(context).colorScheme.primary;
+                return switch (store.barStyle) {
+                  'wave' => GestureDetector(
+                      onTapDown: (d) {
+                        final box = context.findRenderObject() as RenderBox?;
+                        if (box != null && dur.inMilliseconds > 0) {
+                          final f = (d.localPosition.dx / box.size.width).clamp(0.0, 1.0);
+                          player.seek(Duration(
+                              milliseconds: (dur.inMilliseconds * f).toInt()));
+                        }
+                      },
+                      child: ProgressWave(progress: frac, color: color),
+                    ),
+                  'waveform' => GestureDetector(
+                      onTapDown: (d) {
+                        final box = context.findRenderObject() as RenderBox?;
+                        if (box != null && dur.inMilliseconds > 0) {
+                          final f = (d.localPosition.dx / box.size.width).clamp(0.0, 1.0);
+                          player.seek(Duration(
+                              milliseconds: (dur.inMilliseconds * f).toInt()));
+                        }
+                      },
+                      child: ProgressWaveform(
+                        progress: frac,
+                        color: color,
+                        seed: '${song?['id'] ?? 'idle'}',
                       ),
-                    );
-                  },
-          ),
-          IconButton(
-            tooltip: 'Queue',
-            icon: const Icon(Symbols.queue_music),
-            onPressed: () => showModalBottomSheet(
-              context: context,
-              builder: (_) => const QueueSheet(),
+                    ),
+                  _ => Slider(
+                      value: frac,
+                      onChanged: idle
+                          ? null
+                          : (v) => player.seek(Duration(
+                              milliseconds: (dur.inMilliseconds * v).toInt())),
+                    ),
+                };
+              },
             ),
+          ),
+          Row(
+            children: [
+              if (!idle && api != null && coverId != null)
+                InkWell(
+                  mouseCursor: SystemMouseCursors.click,
+                  onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const NowPlayingPage())),
+                  child:
+                      Cover(url: api.coverUrl(coverId, size: 100), size: 48, radius: 6),
+                )
+              else
+                HuskyMascot(size: 48, happy: playing),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                        idle ? 'Nothing playing — pick a song' : (player.currentLabel ?? ''),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    StreamBuilder<Duration>(
+                      stream: player.raw.stream.position,
+                      builder: (context, posSnap) => StreamBuilder<Duration?>(
+                        stream: player.raw.stream.duration,
+                        builder: (context, durSnap) {
+                          final pos = posSnap.data ?? Duration.zero;
+                          final dur = durSnap.data ?? Duration.zero;
+                          return Text(
+                              idle ? 'idle' : '${fmtDuration(pos)} / ${fmtDuration(dur)}',
+                              style: Theme.of(context).textTheme.bodySmall);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (song != null)
+                IconButton(
+                  tooltip: starred ? 'Unlike' : 'Like',
+                  icon: Icon(starred ? Symbols.favorite : Symbols.favorite_border,
+                      color: starred ? Colors.pinkAccent : null),
+                  onPressed: () => player.toggleStar(song),
+                ),
+              if (song != null && api != null)
+                IconButton(
+                  tooltip: downloaded ? 'Downloaded' : 'Download',
+                  icon: Icon(downloaded ? Symbols.download_done : Symbols.download,
+                      color: downloaded ? Colors.green : null),
+                  onPressed: downloaded
+                      ? null
+                      : () async {
+                          final ok = await offline.downloadTrack(api, song);
+                          if (context.mounted && !ok) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Download failed')));
+                          }
+                        },
+                ),
+              IconButton(
+                tooltip: 'Shuffle',
+                icon: Icon(player.shuffle ? Symbols.shuffle_on : Symbols.shuffle),
+                color: player.shuffle ? Theme.of(context).colorScheme.primary : null,
+                onPressed: player.toggleShuffle,
+              ),
+              IconButton(
+                  tooltip: 'Previous',
+                  icon: const Icon(Symbols.skip_previous),
+                  onPressed: player.prev),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                    shape: const CircleBorder(), padding: const EdgeInsets.all(12)),
+                onPressed: player.toggle,
+                child: Icon(playing ? Symbols.pause : Symbols.play_arrow),
+              ),
+              IconButton(
+                  tooltip: 'Next',
+                  icon: const Icon(Symbols.skip_next),
+                  onPressed: player.next),
+              const SizedBox(width: 8),
+              const Icon(Symbols.volume_up, size: 20),
+              SizedBox(
+                width: 120,
+                child: Slider(
+                  value: player.volume,
+                  onChanged: (v) => player.setVolume(v),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Lyrics',
+                icon: const Icon(Symbols.lyrics),
+                onPressed: song == null
+                    ? null
+                    : () async {
+                        final lyrics = await api!.getLyrics(song['id'] as String);
+                        if (!context.mounted) return;
+                        showDialog(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: Text('${song['title'] ?? 'Lyrics'}'),
+                            content: SingleChildScrollView(
+                              child:
+                                  Text(lyrics.isEmpty ? 'No lyrics found.' : lyrics),
+                            ),
+                            actions: [
+                              TextButton(
+                                  onPressed: () => Navigator.pop(ctx),
+                                  child: const Text('Close')),
+                            ],
+                          ),
+                        );
+                      },
+              ),
+              IconButton(
+                tooltip: 'Queue',
+                icon: const Icon(Symbols.queue_music),
+                onPressed: () => showModalBottomSheet(
+                  context: context,
+                  builder: (_) => const QueueSheet(),
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 }
-
 class QueueSheet extends StatelessWidget {
   const QueueSheet({super.key});
 
   @override
   Widget build(BuildContext context) {
     final player = context.watch<PlayerController>();
+    final glass = context.watch<SettingsStore>().glass;
+    final blur = context.watch<SettingsStore>().glassBlur;
+    Widget body;
     if (player.queue.isEmpty) {
-      return const Padding(
+      body = const Padding(
         padding: EdgeInsets.all(24),
         child: Text('Queue is empty'),
       );
+    } else {
+      body = ListView.builder(
+        itemCount: player.queue.length,
+        itemBuilder: (_, i) {
+          final s = player.queue[i];
+          return ListTile(
+            mouseCursor: SystemMouseCursors.click,
+            dense: true,
+            selected: i == player.queueIndex,
+            title: Text('${s['title'] ?? '?'}',
+                maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text('${s['artist'] ?? ''}',
+                maxLines: 1, overflow: TextOverflow.ellipsis),
+            onTap: () {
+              player.playSongs(player.queue, start: i);
+              Navigator.pop(context);
+            },
+          );
+        },
+      );
     }
-    return ListView.builder(
-      itemCount: player.queue.length,
-      itemBuilder: (_, i) {
-        final s = player.queue[i];
-        return ListTile(
-          dense: true,
-          selected: i == player.queueIndex,
-          title: Text('${s['title'] ?? '?'}', maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text('${s['artist'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis),
-          onTap: () {
-            player.playSongs(player.queue, start: i);
-            Navigator.pop(context);
-          },
-        );
-      },
+    if (!glass) return body;
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+        child: Container(
+          color: Theme.of(context)
+              .colorScheme
+              .surface
+              .withValues(alpha: context.watch<SettingsStore>().glassOpacity),
+          child: body,
+        ),
+      ),
     );
   }
 }
-
 // ---------- Now playing ----------
 
 class NowPlayingPage extends StatelessWidget {
@@ -722,11 +858,15 @@ class NowPlayingPage extends StatelessWidget {
     final song = player.currentSong;
     final playing = player.stateLabel == 'playing';
     final coverId = player.currentCoverId;
+    final offline = context.watch<OfflineStore>();
     return Scaffold(
       appBar: AppBar(title: const Text('Now playing')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Column(
           children: [
             if (api != null && coverId != null)
               ClipRRect(
@@ -789,12 +929,43 @@ class NowPlayingPage extends StatelessWidget {
                 ),
                 IconButton(iconSize: 40, icon: const Icon(Symbols.skip_next), onPressed: player.next),
                 IconButton(
+                  tooltip: 'Add to playlist',
                   icon: const Icon(Symbols.playlist_add),
                   onPressed: song == null ? null : () => showAddToPlaylist(context, song),
                 ),
+                if (song != null && api != null)
+                  Builder(builder: (ctx) {
+                    final off = ctx.watch<OfflineStore>();
+                    final dl = off.has(song['id'] as String);
+                    return IconButton(
+                      tooltip: dl ? 'Downloaded' : 'Download',
+                      icon: Icon(dl ? Symbols.download_done : Symbols.download,
+                          color: dl ? Colors.green : null),
+                      onPressed: dl ? null : () => off.downloadTrack(api, song),
+                    );
+                  }),
               ],
             ),
+            if (offline.downloading && offline.progressLabel != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text('Downloading ${offline.progressLabel}…',
+                    style: Theme.of(context).textTheme.bodySmall),
+              ),
+            const SizedBox(height: 8),
+            Center(
+              child: TextButton.icon(
+                onPressed: () => showModalBottomSheet(
+                  context: context,
+                  builder: (_) => const QueueSheet(),
+                ),
+                icon: const Icon(Symbols.queue_music),
+                label: const Text('Up next'),
+              ),
+            ),
           ],
+        ),
+          ),
         ),
       ),
     );
@@ -843,10 +1014,25 @@ class _PlaybackSettings extends StatelessWidget {
   Widget build(BuildContext context) {
     final player = context.watch<PlayerController>();
     final store = context.watch<SettingsStore>();
+    final offline = context.watch<OfflineStore>();
     const options = {0: 'Original', 128: '128 kbps', 192: '192 kbps', 320: '320 kbps'};
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        ListTile(
+          leading: const Icon(Symbols.tune),
+          title: const Text('Player bar look'),
+          subtitle: SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'classic', icon: Icon(Symbols.linear_scale), label: Text('Classic')),
+              ButtonSegment(value: 'wave', icon: Icon(Symbols.waves), label: Text('Wave')),
+              ButtonSegment(
+                  value: 'waveform', icon: Icon(Symbols.graphic_eq), label: Text('Waveform')),
+            ],
+            selected: {store.barStyle},
+            onSelectionChanged: (v) => store.setBarStyle(v.first),
+          ),
+        ),
         ListTile(
           leading: const Icon(Symbols.graphic_eq),
           title: const Text('Transcoding'),
@@ -878,6 +1064,35 @@ class _PlaybackSettings extends StatelessWidget {
           value: player.shuffle,
           onChanged: (_) => player.toggleShuffle(),
         ),
+        const Divider(),
+        SwitchListTile(
+          secondary: const Icon(Symbols.offline_bolt),
+          title: const Text('Offline mode'),
+          subtitle: const Text('Play only downloaded songs'),
+          value: store.offlineMode,
+          onChanged: (v) => store.setOfflineMode(v),
+        ),
+        FutureBuilder<int>(
+          future: offline.sizeBytes(),
+          builder: (context, snap) {
+            final mb = ((snap.data ?? 0) / 1048576).toStringAsFixed(1);
+            return ListTile(
+              leading: const Icon(Symbols.download),
+              title: const Text('Downloaded songs'),
+              subtitle: Text('${offline.count} tracks · $mb MB'),
+              trailing: TextButton(
+                onPressed: offline.count == 0
+                    ? null
+                    : () async {
+                        for (final id in List.of(offline.tracks.keys)) {
+                          await offline.remove(id);
+                        }
+                      },
+                child: const Text('Clear all'),
+              ),
+            );
+          },
+        ),
       ],
     );
   }
@@ -903,9 +1118,63 @@ class _AppearanceSettings extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        opt(ThemeMode.system, Symbols.devices, 'System'),
+        const Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Text('Theme', style: TextStyle(fontWeight: FontWeight.bold)),
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final t in appThemes)
+              ChoiceChip(
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircleAvatar(backgroundColor: t.seed, radius: 8),
+                    const SizedBox(width: 6),
+                    Text(t.label),
+                  ],
+                ),
+                selected: store.appThemeId == t.id,
+                onSelected: (_) => store.setAppTheme(t.id),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        opt(ThemeMode.system, Symbols.devices, 'Follow system'),
         opt(ThemeMode.light, Symbols.light_mode, 'Light'),
         opt(ThemeMode.dark, Symbols.dark_mode, 'Dark'),
+        const Divider(),
+        SwitchListTile(
+          secondary: const Icon(Symbols.blur_on),
+          title: const Text('Transparency + blur'),
+          subtitle: const Text('Frosted surfaces on bars and panels'),
+          value: store.glass,
+          onChanged: (v) => store.setGlass(v),
+        ),
+        if (store.glass) ...[
+          ListTile(
+            leading: const Icon(Symbols.opacity),
+            title: Text('Opacity ${(store.glassOpacity * 100).toInt()}%'),
+            subtitle: Slider(
+              min: 0.2,
+              max: 1.0,
+              value: store.glassOpacity,
+              onChanged: (v) => store.setGlass(true, opacity: v),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Symbols.blur_on),
+            title: Text('Blur ${store.glassBlur.toInt()}'),
+            subtitle: Slider(
+              min: 0,
+              max: 30,
+              value: store.glassBlur,
+              onChanged: (v) => store.setGlass(true, blur: v),
+            ),
+          ),
+        ],
       ],
     );
   }

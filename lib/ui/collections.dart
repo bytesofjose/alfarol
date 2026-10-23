@@ -2,6 +2,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../player/player_controller.dart';
+import '../offline.dart';
 import 'widgets.dart';
 import 'album_page.dart';
 
@@ -69,11 +70,13 @@ class _PlaylistsTabState extends State<PlaylistsTab> {
                 final api = context.read<PlayerController>().api!;
                 final coverId = (p['coverArt'] ?? p['id']).toString();
                 return ListTile(
+                  mouseCursor: SystemMouseCursors.click,
                   leading: Cover(url: api.coverUrl(coverId, size: 100), size: 44),
                   title: Text('${p['name'] ?? '?'}'),
                   subtitle: Text('${p['songCount'] ?? 0} songs'),
                   trailing: IconButton(
-                    icon: const Icon(Symbols.delete_outline),
+                    tooltip: 'Delete playlist',
+                    icon: const Icon(Symbols.delete),
                     onPressed: () async {
                       await api.deletePlaylist(p['id'] as String);
                       _load();
@@ -157,10 +160,34 @@ class _PlaylistPageState extends State<PlaylistPage> {
                           Text('${widget.playlist['name'] ?? ''}',
                               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                           const SizedBox(height: 8),
-                          FilledButton.icon(
-                            onPressed: songs.isEmpty ? null : () => player.playSongs(songs),
-                            icon: const Icon(Symbols.play_arrow),
-                            label: const Text('Play all'),
+                          Row(
+                            children: [
+                              FilledButton.icon(
+                                onPressed: songs.isEmpty ? null : () => player.playSongs(songs),
+                                icon: const Icon(Symbols.play_arrow),
+                                label: const Text('Play all'),
+                              ),
+                              const SizedBox(width: 8),
+                              OutlinedButton.icon(
+                                onPressed: songs.isEmpty
+                                    ? null
+                                    : () async {
+                                        final off = context.read<OfflineStore>();
+                                        var n = 0;
+                                        for (final s in songs) {
+                                          if (await off.downloadTrack(api, s)) n++;
+                                        }
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                  content: Text(
+                                                      'Downloaded $n of ${songs.length} tracks')));
+                                        }
+                                      },
+                                icon: const Icon(Symbols.download),
+                                label: const Text('Download'),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -224,6 +251,7 @@ class _RadioTabState extends State<RadioTab> {
           itemBuilder: (_, i) {
             final s = stations[i];
             return ListTile(
+              mouseCursor: SystemMouseCursors.click,
               leading: const CircleAvatar(child: Icon(Symbols.radio)),
               title: Text('${s['name'] ?? '?'}'),
               subtitle: Text('${s['genre'] ?? ''} · ${s['bitRate'] ?? ''}kbps'),
@@ -268,6 +296,7 @@ class _FoldersTabState extends State<FoldersTab> {
           itemBuilder: (_, i) {
             final a = artists[i];
             return ListTile(
+              mouseCursor: SystemMouseCursors.click,
               leading: const Icon(Symbols.folder),
               title: Text('${a['name'] ?? '?'}'),
               subtitle: Text('${a['albumCount'] ?? 0} albums'),
@@ -348,6 +377,7 @@ class _SearchPageState extends State<SearchPage> {
                       const ListTile(title: Text('Albums', style: TextStyle(fontWeight: FontWeight.bold))),
                       for (final a in albums)
                         ListTile(
+                          mouseCursor: SystemMouseCursors.click,
                           title: Text('${a['name'] ?? a['title'] ?? '?'}'),
                           subtitle: Text('${a['artist'] ?? ''}'),
                           trailing: const Icon(Symbols.album),
@@ -359,6 +389,7 @@ class _SearchPageState extends State<SearchPage> {
                       const ListTile(title: Text('Artists', style: TextStyle(fontWeight: FontWeight.bold))),
                       for (final a in artists)
                         ListTile(
+                          mouseCursor: SystemMouseCursors.click,
                           title: Text('${a['name'] ?? '?'}'),
                           trailing: const Icon(Symbols.chevron_right),
                           onTap: () => Navigator.of(context).push(

@@ -40,6 +40,7 @@ class PlayerController extends ChangeNotifier {
   double volume = 1.0;
   int maxBitrate = 0;
   String? radioLabel;
+  String? Function(String id)? localPathFor;
 
   void setMaxBitrate(int kbps) {
     maxBitrate = kbps;
@@ -151,8 +152,11 @@ class PlayerController extends ChangeNotifier {
     stateLabel = 'loading';
     notifyListeners();
     try {
-      await _player.open(Media(client.streamUrl(song['id'] as String,
-          maxBitRate: maxBitrate == 0 ? null : maxBitrate)));
+      final id = song['id'] as String;
+      final local = localPathFor?.call(id);
+      final media = local != null ? Media('file://$local') : Media(client.streamUrl(id,
+          maxBitRate: maxBitrate == 0 ? null : maxBitrate));
+      await _player.open(media);
       await _player.play();
     } catch (e) {
       stateLabel = 'error: $e';

@@ -1,14 +1,121 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class AppThemeDef {
+  const AppThemeDef(this.id, this.label, this.seed, this.dark);
+
+  final String id;
+  final String label;
+  final Color seed;
+  final bool dark;
+}
+
+const appThemes = [
+  AppThemeDef('husky', 'Husky', Color(0xFF7FA8C9), true),
+  AppThemeDef('midnight', 'Midnight', Color(0xFF5B5BD6), true),
+  AppThemeDef('forest', 'Forest', Color(0xFF3E7C4F), true),
+  AppThemeDef('sunset', 'Sunset', Color(0xFFE07840), true),
+  AppThemeDef('rose', 'Rose', Color(0xFFE0508A), true),
+  AppThemeDef('paper', 'Paper', Color(0xFF5B6B7A), false),
+];
+
+class TableConfig {
+  TableConfig({
+    this.display = 'table',
+    this.pagination = 'infinite',
+    this.pageSize = 50,
+    this.density = 'default',
+    this.showHeader = true,
+    this.hoverHighlight = true,
+    this.alternateRows = false,
+    this.rowBorders = true,
+    this.columnBorders = false,
+    this.autoFit = true,
+    this.groupByAlbum = false,
+    List<String>? columns,
+    this.sortColumn = 'none',
+    this.sortAsc = true,
+  }) : columns = columns ??
+            const ['index', 'cover', 'title', 'artist', 'album', 'year', 'format', 'bitrate', 'duration', 'liked'];
+
+  String display;
+  String pagination;
+  int pageSize;
+  String density;
+  bool showHeader;
+  bool hoverHighlight;
+  bool alternateRows;
+  bool rowBorders;
+  bool columnBorders;
+  bool autoFit;
+  bool groupByAlbum;
+  List<String> columns;
+  String sortColumn;
+  bool sortAsc;
+
+  Map<String, dynamic> toJson() => {
+        'display': display,
+        'pagination': pagination,
+        'pageSize': pageSize,
+        'density': density,
+        'showHeader': showHeader,
+        'hoverHighlight': hoverHighlight,
+        'alternateRows': alternateRows,
+        'rowBorders': rowBorders,
+        'columnBorders': columnBorders,
+        'autoFit': autoFit,
+        'groupByAlbum': groupByAlbum,
+        'columns': columns,
+        'sortColumn': sortColumn,
+        'sortAsc': sortAsc,
+      };
+
+  static TableConfig fromJson(Map<String, dynamic> j) => TableConfig(
+        display: '${j['display'] ?? 'table'}',
+        pagination: '${j['pagination'] ?? 'infinite'}',
+        pageSize: ((j['pageSize'] ?? 50) as num).toInt().clamp(10, 200),
+        density: '${j['density'] ?? 'default'}',
+        showHeader: j['showHeader'] ?? true,
+        hoverHighlight: j['hoverHighlight'] ?? true,
+        alternateRows: j['alternateRows'] ?? false,
+        rowBorders: j['rowBorders'] ?? true,
+        columnBorders: j['columnBorders'] ?? false,
+        autoFit: j['autoFit'] ?? true,
+        groupByAlbum: j['groupByAlbum'] ?? false,
+        columns: ((j['columns'] as List?) ?? const ['index', 'cover', 'title', 'artist', 'album', 'year', 'format', 'bitrate', 'duration', 'liked'])
+            .map((e) => '$e')
+            .toList(),
+        sortColumn: '${j['sortColumn'] ?? 'none'}',
+        sortAsc: j['sortAsc'] ?? true,
+      );
+}
 
 class SettingsStore extends ChangeNotifier {
   SettingsStore();
 
   static const _kTheme = 'alfarol.theme';
   static const _kBitrate = 'alfarol.maxBitrate';
+  static const _kAppTheme = 'alfarol.appTheme';
+  static const _kGlass = 'alfarol.glass';
+  static const _kGlassOpacity = 'alfarol.glassOpacity';
+  static const _kGlassBlur = 'alfarol.glassBlur';
+  static const _kBarStyle = 'alfarol.barStyle';
+  static const _kOffline = 'alfarol.offline';
+  static const _kTable = 'alfarol.table';
 
   ThemeMode themeMode = ThemeMode.system;
   int maxBitrate = 0;
+  String appThemeId = 'husky';
+  bool glass = false;
+  double glassOpacity = 0.7;
+  double glassBlur = 12.0;
+  String barStyle = 'classic';
+  bool offlineMode = false;
+  TableConfig table = TableConfig();
+
+  AppThemeDef get appTheme =>
+      appThemes.firstWhere((t) => t.id == appThemeId, orElse: () => appThemes.first);
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -19,6 +126,18 @@ class SettingsStore extends ChangeNotifier {
       _ => ThemeMode.system,
     };
     maxBitrate = prefs.getInt(_kBitrate) ?? 0;
+    appThemeId = prefs.getString(_kAppTheme) ?? 'husky';
+    glass = prefs.getBool(_kGlass) ?? false;
+    glassOpacity = prefs.getDouble(_kGlassOpacity) ?? 0.7;
+    glassBlur = prefs.getDouble(_kGlassBlur) ?? 12.0;
+    barStyle = prefs.getString(_kBarStyle) ?? 'classic';
+    offlineMode = prefs.getBool(_kOffline) ?? false;
+    final tj = prefs.getString(_kTable);
+    if (tj != null) {
+      try {
+        table = TableConfig.fromJson(jsonDecode(tj) as Map<String, dynamic>);
+      } catch (_) {}
+    }
     notifyListeners();
   }
 
@@ -35,5 +154,43 @@ class SettingsStore extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_kBitrate, kbps);
+  }
+
+  Future<void> setAppTheme(String id) async {
+    appThemeId = id;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kAppTheme, id);
+  }
+
+  Future<void> setGlass(bool v, {double? opacity, double? blur}) async {
+    glass = v;
+    if (opacity != null) glassOpacity = opacity.clamp(0.2, 1.0);
+    if (blur != null) glassBlur = blur.clamp(0.0, 30.0);
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kGlass, glass);
+    await prefs.setDouble(_kGlassOpacity, glassOpacity);
+    await prefs.setDouble(_kGlassBlur, glassBlur);
+  }
+
+  Future<void> setBarStyle(String v) async {
+    barStyle = v;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kBarStyle, v);
+  }
+
+  Future<void> setOfflineMode(bool v) async {
+    offlineMode = v;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kOffline, v);
+  }
+
+  Future<void> saveTable() async {
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kTable, jsonEncode(table.toJson()));
   }
 }
