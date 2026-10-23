@@ -1,0 +1,16 @@
+# --->8 denied by .gitignore (see .gitignore)
+.dart_tool/
+.build/
+build/
+flutter/
+ios/Flutter/Generated.xcconfig
+android/app/debug
+android/app/profile
+android/app/release
+linux/flutter/ephemeral/
+windows/flutter/ephemeral/
+macos/Flutter/ephemeral/
+*.iml
+.idea/
+.vscode/
+.DS_Store
