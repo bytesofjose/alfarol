@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'api/subsonic_api.dart';
 import 'player/player_controller.dart';
 import 'ui/widgets.dart';
@@ -49,10 +50,39 @@ class _ConnectPageState extends State<ConnectPage> {
   final server = TextEditingController(text: 'http://YOUR-SERVER:4533');
   final user = TextEditingController();
   final pass = TextEditingController();
+  bool keepLogged = false;
+  bool autoTrying = true;
   String? error;
   bool busy = false;
 
-  Future<void> _connect() async {
+  static const _kServer = 'alfarol.server';
+  static const _kUser = 'alfarol.user';
+  static const _kPass = 'alfarol.pass';
+
+  @override
+  void initState() {
+    super.initState();
+    _tryAutoLogin();
+  }
+
+  Future<void> _tryAutoLogin() async {
+    final prefs = await SharedPreferences.getInstance();
+    final s = prefs.getString(_kServer);
+    final u = prefs.getString(_kUser);
+    final p = prefs.getString(_kPass);
+    if (!mounted) return;
+    if (s != null && u != null && p != null) {
+      server.text = s;
+      user.text = u;
+      pass.text = p;
+      setState(() => keepLogged = true);
+      await _connect(auto: true);
+    }
+    if (mounted) setState(() => autoTrying = false);
+  }
+
+  Future<void> _connect({bool auto = false}) async {
+    final controller = context.read<PlayerController>();
     setState(() {
       busy = true;
       error = null;
@@ -66,10 +96,27 @@ class _ConnectPageState extends State<ConnectPage> {
       final ok = await api.ping();
       if (!mounted) return;
       if (!ok) {
+        if (auto) {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.remove(_kServer);
+          await prefs.remove(_kUser);
+          await prefs.remove(_kPass);
+        }
         setState(() => error = 'Wrong username or password');
         return;
       }
-      context.read<PlayerController>().attach(api);
+      final prefs = await SharedPreferences.getInstance();
+      if (keepLogged) {
+        await prefs.setString(_kServer, server.text.trim());
+        await prefs.setString(_kUser, user.text.trim());
+        await prefs.setString(_kPass, pass.text);
+      } else {
+        await prefs.remove(_kServer);
+        await prefs.remove(_kUser);
+        await prefs.remove(_kPass);
+      }
+      controller.attach(api);
+      if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const Shell()),
       );
@@ -82,6 +129,11 @@ class _ConnectPageState extends State<ConnectPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (autoTrying) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(
@@ -113,6 +165,13 @@ class _ConnectPageState extends State<ConnectPage> {
                   Text(error!, style: const TextStyle(color: Colors.red)),
                   const SizedBox(height: 8),
                 ],
+                CheckboxListTile(
+                  value: keepLogged,
+                  onChanged: (v) => setState(() => keepLogged = v ?? false),
+                  title: const Text('Keep me logged in'),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  contentPadding: EdgeInsets.zero,
+                ),
                 FilledButton(
                   onPressed: busy ? null : _connect,
                   child: Padding(
@@ -680,8 +739,13 @@ class SettingsPane extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         OutlinedButton.icon(
-          onPressed: () {
+          onPressed: () async {
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.remove('alfarol.server');
+            await prefs.remove('alfarol.user');
+            await prefs.remove('alfarol.pass');
             player.detach();
+            if (!context.mounted) return;
             Navigator.of(context).pushAndRemoveUntil(
               MaterialPageRoute(builder: (_) => const ConnectPage()),
               (_) => false,
