@@ -277,32 +277,32 @@ class _ShellState extends State<Shell> {
       body: Container(
         decoration: glassDecor,
         child: Column(
-        children: [
-          const TopBar(),
-          Expanded(
-            child: Row(
-              children: [
-                if (wide)
-                  Sidebar(
-                    section: section,
-                    collapsed: collapsed,
-                    onFold: () => setState(() => collapsed = !collapsed),
-                    searchCtl: searchCtl,
-                    onSearch: _openSearch,
-                    playlistsFuture: _playlistsFuture,
-                    playlistsOpen: playlistsOpen,
-                    onTogglePlaylists: () => setState(() => playlistsOpen = !playlistsOpen),
-                    onSection: (s) => setState(() => section = s),
-                    onPlaylist: (p) => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => PlaylistPage(playlist: p))),
-                    onPlaylistsChanged: _reloadPlaylists,
-                  ),
-                Expanded(child: _content()),
-              ],
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  if (wide)
+                    Sidebar(
+                      section: section,
+                      collapsed: collapsed,
+                      onFold: () => setState(() => collapsed = !collapsed),
+                      searchCtl: searchCtl,
+                      onSearch: _openSearch,
+                      playlistsFuture: _playlistsFuture,
+                      playlistsOpen: playlistsOpen,
+                      onTogglePlaylists: () => setState(() => playlistsOpen = !playlistsOpen),
+                      onSection: (s) => setState(() => section = s),
+                      onPlaylist: (p) => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => PlaylistPage(playlist: p))),
+                      onPlaylistsChanged: _reloadPlaylists,
+                    ),
+                  Expanded(child: _content()),
+                ],
+              ),
             ),
-          ),
-          const PlayerBar(),
-          if (!wide)
+            const PlayerBar(),
+            const BottomStatusBar(),
+            if (!wide)
             NavigationBar(
               selectedIndex: Section.values.indexOf(section).clamp(0, 6),
               onDestinationSelected: (i) => setState(() => section = Section.values[i]),
@@ -336,16 +336,20 @@ class _ShellState extends State<Shell> {
   }
 }
 
-class TopBar extends StatelessWidget {
-  const TopBar({super.key});
+class BottomStatusBar extends StatelessWidget {
+  const BottomStatusBar({super.key});
 
   @override
   Widget build(BuildContext context) {
     final player = context.watch<PlayerController>();
+    final store = context.watch<SettingsStore>();
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
+        color: store.glass
+            ? Theme.of(context).colorScheme.surface.withValues(alpha: store.glassOpacity)
+            : Theme.of(context).colorScheme.surface,
+        border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
       ),
       child: Row(
         children: [
@@ -355,9 +359,22 @@ class TopBar extends StatelessWidget {
             onPressed: () => Navigator.maybePop(context),
           ),
           const Spacer(),
+          if (store.offlineMode)
+            const Padding(
+              padding: EdgeInsets.only(right: 8),
+              child: Chip(
+                avatar: Icon(Symbols.offline_bolt, size: 14),
+                label: Text('Offline'),
+              ),
+            ),
           Chip(
-            avatar: const CircleAvatar(child: Icon(Symbols.dns, size: 14)),
+            avatar: const CircleAvatar(child: Icon(Symbols.dns, size: 12)),
             label: Text(Uri.tryParse(player.api?.baseUrl ?? '')?.host ?? 'server'),
+          ),
+          IconButton(
+            icon: const Icon(Symbols.refresh),
+            tooltip: 'Reload',
+            onPressed: () => (context as Element).markNeedsBuild(),
           ),
           IconButton(
             icon: const Icon(Symbols.settings),
@@ -370,11 +387,6 @@ class TopBar extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-          IconButton(
-            icon: const Icon(Symbols.refresh),
-            tooltip: 'Reload',
-            onPressed: () => (context as Element).markNeedsBuild(),
           ),
         ],
       ),
@@ -727,26 +739,37 @@ class PlayerBar extends StatelessWidget {
                           }
                         },
                 ),
-              IconButton(
-                tooltip: 'Shuffle',
-                icon: Icon(player.shuffle ? Symbols.shuffle_on : Symbols.shuffle),
-                color: player.shuffle ? Theme.of(context).colorScheme.primary : null,
-                onPressed: player.toggleShuffle,
+          Expanded(
+            child: Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Shuffle',
+                    icon: Icon(player.shuffle ? Symbols.shuffle_on : Symbols.shuffle),
+                    color:
+                        player.shuffle ? Theme.of(context).colorScheme.primary : null,
+                    onPressed: player.toggleShuffle,
+                  ),
+                  IconButton(
+                      tooltip: 'Previous',
+                      icon: const Icon(Symbols.skip_previous),
+                      onPressed: player.prev),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                        shape: const CircleBorder(),
+                        padding: const EdgeInsets.all(12)),
+                    onPressed: player.toggle,
+                    child: Icon(playing ? Symbols.pause : Symbols.play_arrow),
+                  ),
+                  IconButton(
+                      tooltip: 'Next',
+                      icon: const Icon(Symbols.skip_next),
+                      onPressed: player.next),
+                ],
               ),
-              IconButton(
-                  tooltip: 'Previous',
-                  icon: const Icon(Symbols.skip_previous),
-                  onPressed: player.prev),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                    shape: const CircleBorder(), padding: const EdgeInsets.all(12)),
-                onPressed: player.toggle,
-                child: Icon(playing ? Symbols.pause : Symbols.play_arrow),
-              ),
-              IconButton(
-                  tooltip: 'Next',
-                  icon: const Icon(Symbols.skip_next),
-                  onPressed: player.next),
+            ),
+          ),
               const SizedBox(width: 8),
               const Icon(Symbols.volume_up, size: 20),
               SizedBox(

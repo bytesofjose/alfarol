@@ -413,20 +413,51 @@ class _SongTableState extends State<SongTable> {
     );
   }
 
+  int _flexFor(String id) => switch (id) {
+        'title' => 3,
+        'artist' => 2,
+        'album' => 2,
+        'genre' => 1,
+        _ => 0,
+      };
+
+  double _widthFor(TableConfig cfg, String id) =>
+      ((cfg.widths[id] ?? 48).clamp(28.0, 400.0)).toDouble();
+
+  Widget _wrapCell(TableConfig cfg, String id, Widget content) {
+    final f = _flexFor(id);
+    if (f > 0) return Expanded(flex: f, child: content);
+    return SizedBox(width: _widthFor(cfg, id), child: content);
+  }
+
+  void _moveColumn(TableConfig cfg, String from, String to) {
+    final cols = cfg.columns;
+    final fromIdx = cols.indexOf(from);
+    final toIdx = cols.indexOf(to);
+    if (fromIdx < 0 || toIdx < 0 || fromIdx == toIdx) return;
+    final v = cols.removeAt(fromIdx);
+    cols.insert(toIdx, v);
+    context.read<SettingsStore>().saveTable();
+  }
+
   Widget _headerRow(BuildContext context, TableConfig cfg) {
-    Widget cell(String id, String label) {
+    Widget label(String id, String text) {
       final col = songColumns.firstWhere((c) => c.id == id);
       final active = cfg.sortColumn == id;
       final inner = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: Theme.of(context).textTheme.labelSmall),
-          if (active) Icon(cfg.sortAsc ? Symbols.arrow_upward : Symbols.arrow_downward, size: 14),
+          Flexible(
+            child: Text(text,
+                style: Theme.of(context).textTheme.labelSmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis),
+          ),
+          if (active)
+            Icon(cfg.sortAsc ? Symbols.arrow_upward : Symbols.arrow_downward, size: 14),
         ],
       );
-      if (!col.sortable) {
-        return Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: inner);
-      }
+      if (!col.sortable) return inner;
       return InkWell(
         mouseCursor: SystemMouseCursors.click,
         borderRadius: BorderRadius.circular(4),
@@ -440,7 +471,60 @@ class _SongTableState extends State<SongTable> {
           }
           store.saveTable();
         },
-        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6), child: inner),
+        child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6), child: inner),
+      );
+    }
+
+    Widget headerCell(String id) {
+      final def = songColumns.firstWhere((c) => c.id == id);
+      final f = _flexFor(id);
+      final headerLabel = id == 'liked' ? Center(child: label(id, def.label)) : label(id, def.label);
+      final drag = Draggable<String>(
+        data: id,
+        feedback: Material(
+          elevation: 4,
+          borderRadius: BorderRadius.circular(6),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Text(def.label),
+          ),
+        ),
+        childWhenDragging: Opacity(
+            opacity: 0.3, child: headerLabel),
+        child: headerLabel,
+      );
+      final target = DragTarget<String>(
+        onAcceptWithDetails: (d) => setState(() => _moveColumn(cfg, d.data, id)),
+        builder: (ctx, _, __) => drag,
+      );
+      if (f > 0) return Expanded(flex: f, child: target);
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(width: _widthFor(cfg, id), child: target),
+          GestureDetector(
+            onHorizontalDragUpdate: (d) {
+              setState(() {
+                cfg.widths[id] = _widthFor(cfg, id) + d.delta.dx;
+              });
+            },
+            onHorizontalDragEnd: (_) =>
+                context.read<SettingsStore>().saveTable(),
+            child: MouseRegion(
+              cursor: SystemMouseCursors.resizeColumn,
+              child: Container(
+                width: 9,
+                alignment: Alignment.center,
+                child: Container(
+                  width: 1,
+                  height: 18,
+                  color: Theme.of(context).dividerColor,
+                ),
+              ),
+            ),
+          ),
+        ],
       );
     }
 
@@ -452,18 +536,17 @@ class _SongTableState extends State<SongTable> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       child: Row(
         children: [
-          for (final id in cfg.columns)
-            if (id == 'title')
-              Expanded(child: cell(id, songColumns.firstWhere((c) => c.id == id).label))
-            else
-              cell(id, songColumns.firstWhere((c) => c.id == id).label),
+          for (var i = 0; i < cfg.columns.length; i++) ...[
+            headerCell(cfg.columns[i]),
+            if (i < cfg.columns.length - 1) const SizedBox(width: 8),
+          ],
         ],
       ),
     );
   }
 
-  Widget _tableBody(BuildContext context, TableConfig cfg, List<Map<String, dynamic>> rows,
-      List<Map<String, dynamic>> visible, double density) {
+  Widget _tableBody(BuildContext context, TableConfig cfg,
+      List<Map<String, dynamic>> rows,      List<Map<String, dynamic>> visible, double density) {
     final cols = cfg.columns;
     String? lastAlbum;
     return Center(
@@ -515,16 +598,14 @@ class _SongTableState extends State<SongTable> {
         ? Duration(seconds: (s['duration'] as num).toInt())
         : null;
 
-    Widget cell(String id) {
+    Widget content(String id) {
       switch (id) {
         case 'index':
-          return SizedBox(
-              width: 36,
-              child: Text(widget.showNumbers ? '${gi + 1}' : '•',
-                  style: Theme.of(context).textTheme.bodySmall));
+          return Text(widget.showNumbers ? '${gi + 1}' : '•',
+              style: Theme.of(context).textTheme.bodySmall);
         case 'cover':
           return api == null
-              ? const SizedBox(width: 40)
+              ? const SizedBox.shrink()
               : Cover(
                   url: api.coverUrl(
                       ((s['coverArt'] ?? s['albumId'] ?? s['id'])).toString(),
@@ -532,53 +613,40 @@ class _SongTableState extends State<SongTable> {
                   size: density - 8,
                   radius: 6);
         case 'title':
-          return Expanded(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text('${s['title'] ?? '?'}',
-                      maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
-                ),
-                FormatBadge(song: s),
-              ],
-            ),
+          return Row(
+            children: [
+              Expanded(
+                child: Text('${s['title'] ?? '?'}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
+              FormatBadge(song: s),
+            ],
           );
         case 'artist':
-          return Expanded(
-              child: Text('${s['artist'] ?? ''}',
-                  maxLines: 1, overflow: TextOverflow.ellipsis));
+          return Text('${s['artist'] ?? ''}',
+              maxLines: 1, overflow: TextOverflow.ellipsis);
         case 'album':
-          return Expanded(
-              child: Text('${s['album'] ?? ''}',
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall));
+          return Text('${s['album'] ?? ''}',
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall);
         case 'year':
-          return SizedBox(
-              width: 52,
-              child: Text('${s['year'] ?? ''}',
-                  style: Theme.of(context).textTheme.bodySmall));
+          return Text('${s['year'] ?? ''}',
+              style: Theme.of(context).textTheme.bodySmall);
         case 'genre':
-          return Expanded(
-              child: Text('${s['genre'] ?? ''}',
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall));
+          return Text('${s['genre'] ?? ''}',
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall);
         case 'format':
           return FormatBadge(song: s);
         case 'codec':
-          return SizedBox(
-              width: 64,
-              child: Text(codecOf(s), style: Theme.of(context).textTheme.bodySmall));
+          return Text(codecOf(s), style: Theme.of(context).textTheme.bodySmall);
         case 'bitrate':
-          return SizedBox(
-              width: 76,
-              child: Text(fmtBitrate(s['bitRate']),
-                  style: Theme.of(context).textTheme.bodySmall));
+          return Text(fmtBitrate(s['bitRate']),
+              style: Theme.of(context).textTheme.bodySmall);
         case 'duration':
-          return SizedBox(
-              width: 52,
-              child: Text(dur != null ? fmtDuration(dur) : '',
-                  style: Theme.of(context).textTheme.bodySmall));
+          return Text(dur != null ? fmtDuration(dur) : '',
+              style: Theme.of(context).textTheme.bodySmall);
         case 'liked':
           return IconButton(
             tooltip: starred ? 'Unlike' : 'Like',
@@ -610,7 +678,7 @@ class _SongTableState extends State<SongTable> {
         child: Row(
           children: [
             for (var i = 0; i < cols.length; i++) ...[
-              cell(cols[i]),
+              _wrapCell(cfg, cols[i], content(cols[i])),
               if (i < cols.length - 1) const SizedBox(width: 8),
             ],
             PopupMenuButton<String>(
@@ -923,6 +991,90 @@ class _TableConfigureDialogState extends State<TableConfigureDialog> {
         padding: const EdgeInsets.only(bottom: 4),
         child: Text(t, style: const TextStyle(fontWeight: FontWeight.w600)),
       );
+}
+
+// ---------- Collection banner ----------
+
+class CollectionBanner extends StatelessWidget {
+  const CollectionBanner({
+    super.key,
+    required this.title,
+    required this.stats,
+    this.coverUrl,
+    this.onPlayAll,
+    this.onDownloadAll,
+  });
+
+  final String title;
+  final String stats;
+  final String? coverUrl;
+  final VoidCallback? onPlayAll;
+  final VoidCallback? onDownloadAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final seed = Theme.of(context).colorScheme.primary;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            seed.withValues(alpha: 0.45),
+            seed.withValues(alpha: 0.08),
+          ],
+        ),
+      ),
+      child: Row(
+        children: [
+          if (coverUrl != null)
+            Cover(url: coverUrl!, size: 96, radius: 12)
+          else
+            Container(
+              width: 96,
+              height: 96,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Symbols.library_music, size: 48),
+            ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                Text(stats, style: Theme.of(context).textTheme.bodyMedium),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    FilledButton.icon(
+                      onPressed: onPlayAll,
+                      icon: const Icon(Symbols.play_arrow),
+                      label: const Text('Play all'),
+                    ),
+                    if (onDownloadAll != null) ...[
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: onDownloadAll,
+                        icon: const Icon(Symbols.download),
+                        label: const Text('Download'),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 // ---------- Progress painters ----------
