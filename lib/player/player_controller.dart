@@ -38,7 +38,12 @@ class PlayerController extends ChangeNotifier {
   int queueIndex = 0;
   bool shuffle = false;
   double volume = 1.0;
+  int maxBitrate = 0;
   String? radioLabel;
+
+  void setMaxBitrate(int kbps) {
+    maxBitrate = kbps;
+  }
 
   Player get raw => _player;
 
@@ -146,7 +151,8 @@ class PlayerController extends ChangeNotifier {
     stateLabel = 'loading';
     notifyListeners();
     try {
-      await _player.open(Media(client.streamUrl(song['id'] as String)));
+      await _player.open(Media(client.streamUrl(song['id'] as String,
+          maxBitRate: maxBitrate == 0 ? null : maxBitrate)));
       await _player.play();
     } catch (e) {
       stateLabel = 'error: $e';
@@ -173,6 +179,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> toggle() async {
+    if (queue.isEmpty && radioLabel == null) return;
     if (_player.state.playing) {
       await _player.pause();
     } else {

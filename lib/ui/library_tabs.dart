@@ -31,13 +31,10 @@ class _SongsTabState extends State<SongsTab> {
         }
         if (snap.hasError) return Center(child: Text('Failed: ${snap.error}'));
         final songs = snap.data ?? [];
-        return ListView.builder(
-          itemCount: songs.length,
-          itemBuilder: (_, i) => SongRow(
-            song: songs[i],
-            number: i + 1,
-            onTap: () => player.playSongs(songs, start: i),
-          ),
+        return SongTable(
+          songs: songs,
+          showNumbers: true,
+          onPlay: (visible, start) => player.playSongs(visible, start: start),
         );
       },
     );
@@ -170,12 +167,9 @@ class _FavoritesTabState extends State<FavoritesTab> {
         if (songs.isEmpty) return const Center(child: Text('No favorites yet — tap a heart'));
         return RefreshIndicator(
           onRefresh: () async => _load(),
-          child: ListView.builder(
-            itemCount: songs.length,
-            itemBuilder: (_, i) => SongRow(
-              song: songs[i],
-              onTap: () => player.playSongs(songs, start: i),
-            ),
+          child: SongTable(
+            songs: songs,
+            onPlay: (visible, start) => player.playSongs(visible, start: start),
           ),
         );
       },
