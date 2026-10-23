@@ -209,6 +209,13 @@ class SubsonicApi {
     return out;
   }
 
+  Future<List<Map<String, dynamic>>> getNowPlaying() async {
+    final sub = await _get('getNowPlaying.view');
+    final np = (sub['nowPlaying'] as Map?) ?? {};
+    final list = (np['entry'] as List?) ?? [];
+    return list.cast<Map<String, dynamic>>();
+  }
+
   Future<String> getLyrics(String songId) async {
     final sub = await _get('getLyricsBySongId.view', {'id': songId});
     final ll = sub['lyricsList'];

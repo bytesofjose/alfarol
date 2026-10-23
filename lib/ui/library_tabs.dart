@@ -21,7 +21,15 @@ class _SongsTabState extends State<SongsTab> {
   @override
   void initState() {
     super.initState();
-    _future = context.read<PlayerController>().api!.getNewestSongs(albumCount: 30);
+    _load();
+  }
+
+  void _load() {
+    final api = context.read<PlayerController>().api!;
+    _future = api.getNewestSongs(albumCount: 30).then((songs) async {
+      if (songs.isNotEmpty) return songs;
+      return api.getRandomSongs(size: 100);
+    });
   }
 
   @override
@@ -59,11 +67,42 @@ class _SongsTabState extends State<SongsTab> {
         if (snap.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
-        if (snap.hasError) return Center(child: Text('Failed: ${snap.error}'));
+        if (snap.hasError) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Failed: ${snap.error}'),
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: () => setState(_load),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          );
+        }
         final songs = snap.data ?? [];
+        if (songs.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('No songs found on this server'),
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: () => setState(_load),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          );
+        }
         final total = songs.fold(
             Duration.zero, (d, s) => d + Duration(seconds: ((s['duration'] ?? 0) as num).toInt()));
-        return Column(
+        return RefreshIndicator(
+          onRefresh: () async => setState(_load),
+          child: Column(
           children: [
             CollectionBanner(
               title: 'Songs',
@@ -94,6 +133,7 @@ class _SongsTabState extends State<SongsTab> {
               ),
             ),
           ],
+        ),
         );
       },
     );
