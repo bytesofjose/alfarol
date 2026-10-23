@@ -20,7 +20,7 @@ import 'widgets/husky_mascot.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (!_takeInstanceLock()) {
+  if (!await _takeInstanceLock()) {
     runApp(const MaterialApp(
       home: Scaffold(
         body: Center(
@@ -54,16 +54,12 @@ void main() async {
 }
 
 // ignore: unused_element
-RandomAccessFile? _instanceLockFile;
+ServerSocket? _instanceSocket;
 
-bool _takeInstanceLock() {
+Future<bool> _takeInstanceLock() async {
   try {
-    final home = Platform.environment['HOME'] ?? '/tmp';
-    final dir = Directory('$home/.cache/alfarol');
-    if (!dir.existsSync()) dir.createSync(recursive: true);
-    final f = File('${dir.path}/instance.lock').openSync(mode: FileMode.write);
-    f.lockSync(FileLock.exclusive);
-    _instanceLockFile = f;
+    _instanceSocket =
+        await ServerSocket.bind(InternetAddress.loopbackIPv4, 51231);
     return true;
   } catch (_) {
     return false;
@@ -412,6 +408,7 @@ class _ShellState extends State<Shell> {
                             style: TextStyle(
                                 fontSize: 18, fontWeight: FontWeight.bold))),
                     IconButton(
+                      mouseCursor: SystemMouseCursors.click,
                       tooltip: 'Close',
                       icon: const Icon(Symbols.close),
                       onPressed: () => Navigator.pop(ctx),
@@ -558,18 +555,20 @@ class TopBar extends StatelessWidget {
       child: Row(
         children: [
           IconButton(
+            mouseCursor: SystemMouseCursors.click,
             tooltip: 'Back',
             icon: const Icon(Symbols.arrow_back),
             onPressed: canBack ? onBack : null,
           ),
           IconButton(
+            mouseCursor: SystemMouseCursors.click,
             tooltip: 'Forward',
             icon: const Icon(Symbols.arrow_forward),
             onPressed: canForward ? onForward : null,
           ),
           const SizedBox(width: 4),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
+            constraints: const BoxConstraints(maxWidth: 320),
             child: TextField(
               controller: searchCtl,
               decoration: InputDecoration(
@@ -635,11 +634,13 @@ class TopBar extends StatelessWidget {
             ],
           ),
           IconButton(
+            mouseCursor: SystemMouseCursors.click,
             icon: const Icon(Symbols.refresh),
             tooltip: 'Reload',
             onPressed: () => (context as Element).markNeedsBuild(),
           ),
           IconButton(
+            mouseCursor: SystemMouseCursors.click,
             icon: const Icon(Symbols.settings),
             tooltip: 'Settings',
             onPressed: onSettings,
@@ -728,6 +729,7 @@ class _ManageServersDialogState extends State<ManageServersDialog> {
         children: [
           const Expanded(child: Text('Servers')),
           IconButton(
+            mouseCursor: SystemMouseCursors.click,
               tooltip: 'Close',
               icon: const Icon(Symbols.close),
               onPressed: () => Navigator.pop(context)),
@@ -747,10 +749,12 @@ class _ManageServersDialogState extends State<ManageServersDialog> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
+                      mouseCursor: SystemMouseCursors.click,
                         tooltip: 'Edit',
                         icon: const Icon(Symbols.edit),
                         onPressed: () => _edit(context, store, s)),
                     IconButton(
+                      mouseCursor: SystemMouseCursors.click,
                         tooltip: 'Delete',
                         icon: const Icon(Symbols.delete),
                         onPressed: () => store.remove(s.id)),
@@ -837,6 +841,7 @@ class Sidebar extends StatelessWidget {
                     ],
                   ),
                 IconButton(
+                  mouseCursor: SystemMouseCursors.click,
                   tooltip: collapsed ? 'Expand sidebar' : 'Collapse sidebar',
                   icon: Icon(collapsed ? Symbols.menu : Symbols.menu_open),
                   onPressed: onFold,
@@ -887,6 +892,7 @@ class Sidebar extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
+                              mouseCursor: SystemMouseCursors.click,
                               tooltip: 'New playlist',
                               icon: const Icon(Symbols.add, size: 18),
                               onPressed: () async {
@@ -917,6 +923,7 @@ class Sidebar extends StatelessWidget {
                               },
                             ),
                             IconButton(
+                              mouseCursor: SystemMouseCursors.click,
                               tooltip: playlistsOpen ? 'Collapse' : 'Expand',
                               icon: Icon(playlistsOpen
                                   ? Symbols.expand_less
@@ -984,55 +991,6 @@ class PlayerBar extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          StreamBuilder<Duration>(
-            stream: player.raw.stream.position,
-            builder: (context, posSnap) => StreamBuilder<Duration?>(
-              stream: player.raw.stream.duration,
-              builder: (context, durSnap) {
-                final pos = posSnap.data ?? Duration.zero;
-                final dur = durSnap.data ?? Duration.zero;
-                final frac = dur.inMilliseconds <= 0
-                    ? 0.0
-                    : (pos.inMilliseconds / dur.inMilliseconds).clamp(0.0, 1.0);
-                final color = Theme.of(context).colorScheme.primary;
-                return switch (store.barStyle) {
-                  'wave' => GestureDetector(
-                      onTapDown: (d) {
-                        final box = context.findRenderObject() as RenderBox?;
-                        if (box != null && dur.inMilliseconds > 0) {
-                          final f = (d.localPosition.dx / box.size.width).clamp(0.0, 1.0);
-                          player.seek(Duration(
-                              milliseconds: (dur.inMilliseconds * f).toInt()));
-                        }
-                      },
-                      child: ProgressWave(progress: frac, color: color),
-                    ),
-                  'waveform' => GestureDetector(
-                      onTapDown: (d) {
-                        final box = context.findRenderObject() as RenderBox?;
-                        if (box != null && dur.inMilliseconds > 0) {
-                          final f = (d.localPosition.dx / box.size.width).clamp(0.0, 1.0);
-                          player.seek(Duration(
-                              milliseconds: (dur.inMilliseconds * f).toInt()));
-                        }
-                      },
-                      child: ProgressWaveform(
-                        progress: frac,
-                        color: color,
-                        seed: '${song?['id'] ?? 'idle'}',
-                      ),
-                    ),
-                  _ => Slider(
-                      value: frac,
-                      onChanged: idle
-                          ? null
-                          : (v) => player.seek(Duration(
-                              milliseconds: (dur.inMilliseconds * v).toInt())),
-                    ),
-                };
-              },
-            ),
-          ),
           Row(
             children: [
               Expanded(
@@ -1081,6 +1039,7 @@ class PlayerBar extends StatelessWidget {
                     ),
                     if (song != null)
                       IconButton(
+                        mouseCursor: SystemMouseCursors.click,
                         tooltip: starred ? 'Unlike' : 'Like',
                         icon: Icon(starred ? Symbols.favorite : Symbols.favorite_border,
                             color: starred ? Colors.pinkAccent : null),
@@ -1088,6 +1047,7 @@ class PlayerBar extends StatelessWidget {
                       ),
                     if (song != null && api != null)
                       IconButton(
+                        mouseCursor: SystemMouseCursors.click,
                         tooltip: downloaded ? 'Downloaded' : 'Download',
                         icon: Icon(downloaded ? Symbols.download_done : Symbols.download,
                             color: downloaded ? Colors.green : null),
@@ -1104,12 +1064,16 @@ class PlayerBar extends StatelessWidget {
                   ],
                 ),
               ),
-              Expanded(
-                child: Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+        Expanded(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                       IconButton(
+                        mouseCursor: SystemMouseCursors.click,
                         tooltip: 'Shuffle',
                         icon: Icon(
                             player.shuffle ? Symbols.shuffle_on : Symbols.shuffle),
@@ -1119,6 +1083,7 @@ class PlayerBar extends StatelessWidget {
                         onPressed: player.toggleShuffle,
                       ),
                       IconButton(
+                        mouseCursor: SystemMouseCursors.click,
                           tooltip: 'Previous',
                           icon: const Icon(Symbols.skip_previous),
                           onPressed: player.prev),
@@ -1130,13 +1095,22 @@ class PlayerBar extends StatelessWidget {
                         child: Icon(playing ? Symbols.pause : Symbols.play_arrow),
                       ),
                       IconButton(
+                        mouseCursor: SystemMouseCursors.click,
                           tooltip: 'Next',
                           icon: const Icon(Symbols.skip_next),
                           onPressed: player.next),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 2),
+                  FractionallySizedBox(
+                    widthFactor: 0.2,
+                    alignment: Alignment.center,
+                    child: _progressBar(context),
+                  ),
+                ],
               ),
+            ),
+          ),
               Expanded(
                 child: Align(
                   alignment: Alignment.centerRight,
@@ -1149,11 +1123,13 @@ class PlayerBar extends StatelessWidget {
                         SizedBox(
                           width: 120,
                           child: Slider(
+                            mouseCursor: SystemMouseCursors.click,
                             value: player.volume,
                             onChanged: (v) => player.setVolume(v),
                           ),
                         ),
                         IconButton(
+                          mouseCursor: SystemMouseCursors.click,
                           tooltip: 'Lyrics',
                           icon: const Icon(Symbols.lyrics),
                           onPressed: song == null
@@ -1181,6 +1157,7 @@ class PlayerBar extends StatelessWidget {
                                 },
                         ),
                         IconButton(
+                          mouseCursor: SystemMouseCursors.click,
                           tooltip: 'Queue',
                           icon: const Icon(Symbols.queue_music),
                           onPressed: () => showModalBottomSheet(
@@ -1198,6 +1175,63 @@ class PlayerBar extends StatelessWidget {
       ],
       ),
     );
+  }
+
+  Widget _progressBar(BuildContext context) {
+    final player = context.watch<PlayerController>();
+    final store = context.watch<SettingsStore>();
+    final song = player.currentSong;
+    final idle = player.currentLabel == null && player.radioLabel == null;
+    return StreamBuilder<Duration>(
+                stream: player.raw.stream.position,
+                builder: (context, posSnap) => StreamBuilder<Duration?>(
+                  stream: player.raw.stream.duration,
+                  builder: (context, durSnap) {
+                    final pos = posSnap.data ?? Duration.zero;
+                    final dur = durSnap.data ?? Duration.zero;
+                    final frac = dur.inMilliseconds <= 0
+                        ? 0.0
+                        : (pos.inMilliseconds / dur.inMilliseconds).clamp(0.0, 1.0);
+                    final color = Theme.of(context).colorScheme.primary;
+                    return switch (store.barStyle) {
+                      'wave' => GestureDetector(
+                          onTapDown: (d) {
+                            final box = context.findRenderObject() as RenderBox?;
+                            if (box != null && dur.inMilliseconds > 0) {
+                              final f = (d.localPosition.dx / box.size.width).clamp(0.0, 1.0);
+                              player.seek(Duration(
+                                  milliseconds: (dur.inMilliseconds * f).toInt()));
+                            }
+                          },
+                          child: ProgressWave(progress: frac, color: color),
+                        ),
+                      'waveform' => GestureDetector(
+                          onTapDown: (d) {
+                            final box = context.findRenderObject() as RenderBox?;
+                            if (box != null && dur.inMilliseconds > 0) {
+                              final f = (d.localPosition.dx / box.size.width).clamp(0.0, 1.0);
+                              player.seek(Duration(
+                                  milliseconds: (dur.inMilliseconds * f).toInt()));
+                            }
+                          },
+                          child: ProgressWaveform(
+                            progress: frac,
+                            color: color,
+                            seed: '${song?['id'] ?? 'idle'}',
+                          ),
+                        ),
+                      _ => Slider(
+                          mouseCursor: SystemMouseCursors.click,
+                          value: frac,
+                          onChanged: idle
+                              ? null
+                              : (v) => player.seek(Duration(
+                                  milliseconds: (dur.inMilliseconds * v).toInt())),
+                        ),
+                    };
+                  },
+                ),
+              );
   }
 }
 
@@ -1283,6 +1317,7 @@ class _PlaybackSettings extends StatelessWidget {
           leading: const Icon(Symbols.volume_up),
           title: const Text('Volume'),
           subtitle: Slider(
+            mouseCursor: SystemMouseCursors.click,
             value: player.volume,
             onChanged: (v) => player.setVolume(v),
           ),
@@ -1387,6 +1422,7 @@ class _AppearanceSettings extends StatelessWidget {
             leading: const Icon(Symbols.opacity),
             title: Text('Opacity ${(store.glassOpacity * 100).toInt()}%'),
             subtitle: Slider(
+              mouseCursor: SystemMouseCursors.click,
               min: 0.2,
               max: 1.0,
               value: store.glassOpacity,
@@ -1397,6 +1433,7 @@ class _AppearanceSettings extends StatelessWidget {
             leading: const Icon(Symbols.blur_on),
             title: Text('Blur ${store.glassBlur.toInt()}'),
             subtitle: Slider(
+              mouseCursor: SystemMouseCursors.click,
               min: 0,
               max: 30,
               value: store.glassBlur,
@@ -1471,7 +1508,7 @@ class _AccountSettings extends StatelessWidget {
               child: TextField(
                 controller: pathCtl,
                 decoration: const InputDecoration(
-                  hintText: '/path/to/Music',
+                  hintText: '~/Music',
                   labelText: 'Music folder',
                   border: OutlineInputBorder(),
                   contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),

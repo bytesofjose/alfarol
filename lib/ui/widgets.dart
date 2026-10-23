@@ -80,18 +80,36 @@ class FormatBadge extends StatelessWidget {
 
   final Map<String, dynamic> song;
 
+  static const _colors = {
+    'flac': Color(0xFFD4A017),
+    'm4a': Color(0xFFC39BD3),
+    'mp3': Color(0xFF5DADE2),
+    'wav': Color(0xFF5DADE2),
+  };
+
   @override
   Widget build(BuildContext context) {
     final fmt = formatOf(song);
     if (fmt.isEmpty) return const SizedBox.shrink();
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.5)),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(fmt,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.bold)),
+    final color = _colors[fmt.toLowerCase()] ??
+        Theme.of(context).colorScheme.outline;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text(' '),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            border: Border.all(color: color.withValues(alpha: 0.7)),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Text(fmt,
+              style: Theme.of(context)
+                  .textTheme
+                  .labelSmall
+                  ?.copyWith(fontWeight: FontWeight.bold, color: color)),
+        ),
+      ],
     );
   }
 }
@@ -113,7 +131,6 @@ class SongRow extends StatelessWidget {
         ? Duration(seconds: (song['duration'] as num).toInt())
         : null;
     return ListTile(
-      mouseCursor: SystemMouseCursors.click,
       selected: isCurrent,
       leading: api == null
           ? null
@@ -142,6 +159,7 @@ class SongRow extends StatelessWidget {
         children: [
           if (dur != null) Text(fmtDuration(dur), style: Theme.of(context).textTheme.bodySmall),
           IconButton(
+            mouseCursor: SystemMouseCursors.click,
             tooltip: starred ? 'Unlike' : 'Like',
             icon: Icon(starred ? Symbols.favorite : Symbols.favorite_border,
                 color: starred ? Colors.pinkAccent : null),
@@ -353,37 +371,37 @@ class _SongTableState extends State<SongTable> {
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
           child: Row(
             children: [
-              LayoutBuilder(builder: (ctx, cons) {
-                return SizedBox(
-                  width: cons.maxWidth * 0.3,
-                  child: TextField(
-                    controller: filterCtl,
-                    decoration: InputDecoration(
-                      hintText: 'Filter ${widget.songs.length} songs…',
-                      prefixIcon: const Icon(Symbols.search),
-                      suffixIcon: filter.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: 'Clear',
-                              icon: const Icon(Symbols.close),
-                              onPressed: () => setState(() {
-                                filterCtl.clear();
-                                filter = '';
-                                page = 0;
-                              }),
-                            ),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(20)),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                    ),
-                    onChanged: (v) => setState(() {
-                      filter = v;
-                      page = 0;
-                    }),
+              Flexible(
+                flex: 3,
+                fit: FlexFit.tight,
+                child: TextField(
+                  controller: filterCtl,
+                  decoration: InputDecoration(
+                    hintText: 'Filter ${widget.songs.length} songs…',
+                    prefixIcon: const Icon(Symbols.search),
+                    suffixIcon: filter.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Clear',
+                            icon: const Icon(Symbols.close),
+                            onPressed: () => setState(() {
+                              filterCtl.clear();
+                              filter = '';
+                              page = 0;
+                            }),
+                          ),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(20)),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
                   ),
-                );
-              }),
-              const Spacer(),
+                  onChanged: (v) => setState(() {
+                    filter = v;
+                    page = 0;
+                  }),
+                ),
+              ),
+              const Spacer(flex: 7),
               IconButton(
+                mouseCursor: SystemMouseCursors.click,
                 tooltip: 'Configure table',
                 icon: const Icon(Symbols.tune),
                 onPressed: () async {
@@ -429,12 +447,14 @@ class _SongTableState extends State<SongTable> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 IconButton(
+                  mouseCursor: SystemMouseCursors.click,
                   tooltip: 'Previous page',
                   icon: const Icon(Symbols.chevron_left),
                   onPressed: cur > 0 ? () => setState(() => page = cur - 1) : null,
                 ),
                 Text('Page ${cur + 1} of $pageCount'),
                 IconButton(
+                  mouseCursor: SystemMouseCursors.click,
                   tooltip: 'Next page',
                   icon: const Icon(Symbols.chevron_right),
                   onPressed:
@@ -524,7 +544,11 @@ class _SongTableState extends State<SongTable> {
     Widget headerCell(String id) {
       final def = songColumns.firstWhere((c) => c.id == id);
       final f = _flexFor(id);
-      final headerLabel = id == 'liked' ? Center(child: label(id, def.label)) : label(id, def.label);
+      final headerLabel =
+          id == 'liked' ? Center(child: label(id, def.label)) : label(id, def.label);
+      if (id == 'index' || id == 'cover') {
+        return SizedBox(width: _widthFor(cfg, id), child: headerLabel);
+      }
       final drag = Draggable<String>(
         data: id,
         feedback: Material(
@@ -855,7 +879,7 @@ class _TableConfigureDialogState extends State<TableConfigureDialog> {
     Widget toggleRow(String label, bool value, void Function(bool) set) => Row(
           children: [
             Expanded(child: Text(label)),
-            Switch(value: value, onChanged: (v) {
+            Switch(mouseCursor: SystemMouseCursors.click, value: value, onChanged: (v) {
               set(v);
               _touch();
             }),
@@ -869,6 +893,7 @@ class _TableConfigureDialogState extends State<TableConfigureDialog> {
         children: [
           const Expanded(child: Text('Configure')),
           IconButton(
+            mouseCursor: SystemMouseCursors.click,
             tooltip: 'Close',
             icon: const Icon(Symbols.close),
             onPressed: () => Navigator.pop(context),
@@ -909,6 +934,7 @@ class _TableConfigureDialogState extends State<TableConfigureDialog> {
                   Chip(label: Text('${draft.pageSize}')),
                   Expanded(
                     child: Slider(
+                      mouseCursor: SystemMouseCursors.click,
                       min: 10,
                       max: 200,
                       divisions: 19,
@@ -997,22 +1023,26 @@ class _TableConfigureDialogState extends State<TableConfigureDialog> {
                   final id = draft.columns[i];
                   final def = songColumns.firstWhere((c) => c.id == id,
                       orElse: () => SongColumn(id, id, false));
+                  final locked = id == 'index' || id == 'cover';
                   return Row(
                     children: [
-                      const Icon(Symbols.drag_handle, size: 18),
+                      Icon(locked ? Symbols.lock : Symbols.drag_handle, size: 18),
                       Checkbox(
                         value: true,
-                        onChanged: (_) {
-                          if (draft.columns.length > 1) {
-                            _touch(() => draft.columns.removeAt(i));
-                          }
-                        },
+                        onChanged: locked
+                            ? null
+                            : (_) {
+                                if (draft.columns.length > 1) {
+                                  _touch(() => draft.columns.removeAt(i));
+                                }
+                              },
                       ),
                       Expanded(child: Text(def.label)),
                       IconButton(
+                        mouseCursor: SystemMouseCursors.click,
                         tooltip: 'Move up',
                         icon: const Icon(Symbols.arrow_upward, size: 18),
-                        onPressed: i > 0
+                        onPressed: (i > 0 && !locked)
                             ? () => _touch(() {
                                   final v = draft.columns.removeAt(i);
                                   draft.columns.insert(i - 1, v);
@@ -1020,9 +1050,10 @@ class _TableConfigureDialogState extends State<TableConfigureDialog> {
                             : null,
                       ),
                       IconButton(
+                        mouseCursor: SystemMouseCursors.click,
                         tooltip: 'Move down',
                         icon: const Icon(Symbols.arrow_downward, size: 18),
-                        onPressed: i < draft.columns.length - 1
+                        onPressed: (i < draft.columns.length - 1 && !locked)
                             ? () => _touch(() {
                                   final v = draft.columns.removeAt(i);
                                   draft.columns.insert(i + 1, v);

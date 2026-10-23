@@ -389,7 +389,7 @@ class _SearchPageState extends State<SearchPage> {
           autofocus: widget.initial == null,
           onSubmitted: (_) => _run(),
         ),
-        actions: [IconButton(icon: const Icon(Symbols.search), onPressed: _run)],
+        actions: [IconButton(mouseCursor: SystemMouseCursors.click, icon: const Icon(Symbols.search), onPressed: _run)],
       ),
       body: _future == null
           ? const Center(child: Text('Search your husky library'))
@@ -417,7 +417,6 @@ class _SearchPageState extends State<SearchPage> {
                       const ListTile(title: Text('Albums', style: TextStyle(fontWeight: FontWeight.bold))),
                       for (final a in albums)
                         ListTile(
-                          mouseCursor: SystemMouseCursors.click,
                           title: Text('${a['name'] ?? a['title'] ?? '?'}'),
                           subtitle: Text('${a['artist'] ?? ''}'),
                           trailing: const Icon(Symbols.album),
@@ -429,7 +428,6 @@ class _SearchPageState extends State<SearchPage> {
                       const ListTile(title: Text('Artists', style: TextStyle(fontWeight: FontWeight.bold))),
                       for (final a in artists)
                         ListTile(
-                          mouseCursor: SystemMouseCursors.click,
                           title: Text('${a['name'] ?? '?'}'),
                           trailing: const Icon(Symbols.chevron_right),
                           onTap: () => Navigator.of(context).push(

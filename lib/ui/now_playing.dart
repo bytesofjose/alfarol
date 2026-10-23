@@ -113,6 +113,7 @@ class NowPlayingPage extends StatelessWidget {
                   return Column(
                     children: [
                       Slider(
+                        mouseCursor: SystemMouseCursors.click,
                         value: max <= 0 ? 0 : pos.inMilliseconds.toDouble().clamp(0, max),
                         max: max <= 0 ? 1 : max,
                         onChanged: (v) => player.seek(Duration(milliseconds: v.toInt())),
@@ -135,15 +136,16 @@ class NowPlayingPage extends StatelessWidget {
                         color: (song['starred'] != null) ? Colors.pinkAccent : null),
                     onPressed: () => player.toggleStar(song),
                   ),
-                IconButton(iconSize: 40, icon: const Icon(Symbols.skip_previous), onPressed: player.prev),
+                IconButton(mouseCursor: SystemMouseCursors.click, iconSize: 40, icon: const Icon(Symbols.skip_previous), onPressed: player.prev),
                 FilledButton(
                   style: FilledButton.styleFrom(
                       shape: const CircleBorder(), padding: const EdgeInsets.all(16)),
                   onPressed: player.toggle,
                   child: Icon(playing ? Symbols.pause : Symbols.play_arrow, size: 32),
                 ),
-                IconButton(iconSize: 40, icon: const Icon(Symbols.skip_next), onPressed: player.next),
+                IconButton(mouseCursor: SystemMouseCursors.click, iconSize: 40, icon: const Icon(Symbols.skip_next), onPressed: player.next),
                 IconButton(
+                  mouseCursor: SystemMouseCursors.click,
                   tooltip: 'Add to playlist',
                   icon: const Icon(Symbols.playlist_add),
                   onPressed: song == null ? null : () => showAddToPlaylist(context, song),
