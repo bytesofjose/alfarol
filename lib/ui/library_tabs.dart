@@ -1,8 +1,10 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../player/player_controller.dart';
 import '../settings.dart';
 import '../offline.dart';
+import '../local.dart';
 import 'widgets.dart';
 import 'album_page.dart';
 
@@ -254,6 +256,108 @@ class _FavoritesTabState extends State<FavoritesTab> {
           ),
         );
       },
+    );
+  }
+}
+
+class LocalTab extends StatefulWidget {
+  const LocalTab({super.key});
+
+  @override
+  State<LocalTab> createState() => _LocalTabState();
+}
+
+class _LocalTabState extends State<LocalTab> {
+  final pathCtl = TextEditingController();
+
+  @override
+  void dispose() {
+    pathCtl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final local = context.watch<LocalStore>();
+    final player = context.watch<PlayerController>();
+    final songs = local.songs;
+    final total = songs.fold(
+        Duration.zero, (d, s) => d + Duration(seconds: ((s['duration'] ?? 0) as num).toInt()));
+    return Column(
+      children: [
+        CollectionBanner(
+          title: 'This device',
+          stats: local.hasLibrary
+              ? '${songs.length} local track${songs.length == 1 ? '' : 's'} · ${fmtDuration(total)}'
+              : 'Add a music folder to build your local library',
+          onPlayAll: songs.isEmpty ? null : () => player.playLocal(songs),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: pathCtl,
+                  decoration: const InputDecoration(
+                    hintText: '/path/to/Music',
+                    labelText: 'Music folder',
+                    border: OutlineInputBorder(),
+                    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton.icon(
+                onPressed: () async {
+                  try {
+                    await local.addFolder(pathCtl.text.trim());
+                    pathCtl.clear();
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context)
+                          .showSnackBar(SnackBar(content: Text('$e')));
+                    }
+                  }
+                },
+                icon: const Icon(Symbols.add),
+                label: const Text('Add'),
+              ),
+              IconButton(
+                tooltip: 'Rescan',
+                icon: const Icon(Symbols.refresh),
+                onPressed: local.scanning ? null : () => local.rescan(),
+              ),
+            ],
+          ),
+        ),
+        if (local.folders.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Wrap(
+              spacing: 8,
+              children: [
+                for (final f in local.folders)
+                  Chip(
+                    label: Text(f, style: const TextStyle(fontSize: 12)),
+                    deleteIcon: const Icon(Symbols.close, size: 14),
+                    onDeleted: () => local.removeFolder(f),
+                  ),
+              ],
+            ),
+          ),
+        Expanded(
+          child: local.scanning
+              ? const Center(child: CircularProgressIndicator())
+              : songs.isEmpty
+                  ? const Center(child: Text('No local audio files found'))
+                  : SongTable(
+                      songs: songs,
+                      showNumbers: true,
+                      onPlay: (visible, start) => player.playLocal(visible, start: start),
+                    ),
+        ),
+      ],
     );
   }
 }

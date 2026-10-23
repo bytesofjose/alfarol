@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api/subsonic_api.dart';
 import 'player/player_controller.dart';
 import 'offline.dart';
+import 'local.dart';
+import 'servers.dart';
 import 'settings.dart';
 import 'ui/now_playing.dart';
 import 'ui/widgets.dart';
@@ -21,12 +23,18 @@ void main() async {
   await settings.load();
   final offline = OfflineStore();
   await offline.init();
+  final servers = ServerStore();
+  await servers.load();
+  final local = LocalStore();
+  await local.load();
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => PlayerController()),
         ChangeNotifierProvider.value(value: settings),
         ChangeNotifierProvider.value(value: offline),
+        ChangeNotifierProvider.value(value: servers),
+        ChangeNotifierProvider.value(value: local),
       ],
       child: const AlfarolApp(),
     ),
@@ -109,6 +117,7 @@ class _ConnectPageState extends State<ConnectPage> {
 
   Future<void> _connect({bool auto = false}) async {
     final controller = context.read<PlayerController>();
+    final nav = Navigator.of(context);
     setState(() {
       busy = true;
       error = null;
@@ -143,7 +152,25 @@ class _ConnectPageState extends State<ConnectPage> {
       }
       controller.attach(api);
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(
+      final host = Uri.tryParse(server.text.trim())?.host ?? server.text.trim();      final store = context.read<ServerStore>();
+      final existing = store.servers.where(
+          (s) => s.baseUrl == server.text.trim() && s.username == user.text.trim());
+      if (existing.isEmpty) {
+        await store.add(ServerProfile(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          name: host,
+          baseUrl: server.text.trim(),
+          username: user.text.trim(),
+          password: keepLogged ? pass.text : null,
+        ));
+      } else {
+        final p = existing.first;
+        p.name = host;
+        if (keepLogged) p.password = pass.text;
+        await store.update(p);
+        await store.select(p.id);
+      }
+      nav.pushReplacement(
         MaterialPageRoute(builder: (_) => const Shell()),
       );
     } catch (e) {
@@ -219,7 +246,7 @@ class _ConnectPageState extends State<ConnectPage> {
 
 // ---------- Shell: sidebar + topbar + bottom bar ----------
 
-enum Section { home, radio, folders, songs, favorites, albums, artists, settings }
+enum Section { home, radio, folders, local, songs, favorites, albums, artists, search, settings }
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -236,6 +263,56 @@ class _ShellState extends State<Shell> {
   Future<List<Map<String, dynamic>>>? _playlistsFuture;
   final List<Section> _history = [Section.home];
   int _hi = 0;
+  int _libraryKey = 0;
+
+  Future<void> _switchServer(ServerProfile p) async {
+    final serverStore = context.read<ServerStore>();
+    final playerCtl = context.read<PlayerController>();
+    if (!mounted) return;
+    final passCtl = TextEditingController(text: p.password ?? '');
+    if ((p.password ?? '').isEmpty) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+            title: Text('Connect to ${p.name}'),
+            content: TextField(
+              controller: passCtl,
+              decoration: const InputDecoration(labelText: 'Password'),
+              obscureText: true,
+              autofocus: true,
+              onSubmitted: (_) => Navigator.pop(ctx, true),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Connect')),
+            ],
+          ),
+        );
+      if (ok != true) return;
+    }
+    final api = SubsonicApi(baseUrl: p.baseUrl, username: p.username, password: passCtl.text);
+    final okPing = await api.ping();
+    if (!mounted) return;
+    if (!okPing) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not reach ${p.name}')));
+      return;
+    }
+    p.password = passCtl.text;
+    await serverStore.update(p);
+    await serverStore.select(p.id);
+    playerCtl.detach();
+    playerCtl.attach(api);
+    setState(() {
+      _libraryKey++;
+      _history
+        ..clear()
+        ..add(Section.home);
+      _hi = 0;
+      section = Section.home;
+    });
+    _reloadPlaylists();
+  }
 
   @override
   void initState() {
@@ -344,6 +421,16 @@ class _ShellState extends State<Shell> {
         decoration: glassDecor,
         child: Column(
           children: [
+            TopBar(
+              searchCtl: searchCtl,
+              onSearch: _openSearch,
+              onSettings: openSettings,
+              canBack: _hi > 0,
+              canForward: _hi < _history.length - 1,
+              onBack: _goBack,
+              onForward: _goForward,
+              onSwitchServer: _switchServer,
+            ),
             Expanded(
               child: Row(
                 children: [
@@ -352,8 +439,6 @@ class _ShellState extends State<Shell> {
                       section: section,
                       collapsed: collapsed,
                       onFold: () => setState(() => collapsed = !collapsed),
-                      searchCtl: searchCtl,
-                      onSearch: _openSearch,
                       playlistsFuture: _playlistsFuture,
                       playlistsOpen: playlistsOpen,
                       onTogglePlaylists: () => setState(() => playlistsOpen = !playlistsOpen),
@@ -362,35 +447,34 @@ class _ShellState extends State<Shell> {
                           MaterialPageRoute(builder: (_) => PlaylistPage(playlist: p))),
                       onPlaylistsChanged: _reloadPlaylists,
                     ),
-                  Expanded(child: _content()),
+                  Expanded(
+                    child: KeyedSubtree(
+                      key: ValueKey(_libraryKey),
+                      child: _content(),
+                    ),
+                  ),
                 ],
               ),
             ),
             const PlayerBar(),
-            BottomStatusBar(
-              searchCtl: searchCtl,
-              onSearch: _openSearch,
-              onSettings: openSettings,
-              canBack: _hi > 0,
-              canForward: _hi < _history.length - 1,
-              onBack: _goBack,
-              onForward: _goForward,
-            ),
             if (!wide)
-            NavigationBar(
-              selectedIndex: Section.values.indexOf(section).clamp(0, 6),
-              onDestinationSelected: (i) => _goSection(Section.values[i]),
-              destinations: const [
-                NavigationDestination(icon: Icon(Symbols.home), selectedIcon: Icon(Symbols.home), label: 'Home'),
-                NavigationDestination(icon: Icon(Symbols.radio), selectedIcon: Icon(Symbols.radio), label: 'Radio'),
-                NavigationDestination(icon: Icon(Symbols.folder), selectedIcon: Icon(Symbols.folder), label: 'Folders'),
-                NavigationDestination(icon: Icon(Symbols.music_note), selectedIcon: Icon(Symbols.music_note), label: 'Songs'),
-                NavigationDestination(icon: Icon(Symbols.favorite), selectedIcon: Icon(Symbols.favorite), label: 'Fav'),
-                NavigationDestination(icon: Icon(Symbols.album), selectedIcon: Icon(Symbols.album), label: 'Albums'),
-                NavigationDestination(icon: Icon(Symbols.artist), selectedIcon: Icon(Symbols.artist), label: 'Artists'),
-              ],
-            ),
-        ],
+              NavigationBar(
+                selectedIndex: [Section.home, Section.search, Section.songs, Section.favorites, Section.albums, Section.artists, Section.local]
+                    .indexOf(section)
+                    .clamp(0, 6),
+                onDestinationSelected: (i) => _goSection(
+                    [Section.home, Section.search, Section.songs, Section.favorites, Section.albums, Section.artists, Section.local][i]),
+                destinations: const [
+                  NavigationDestination(icon: Icon(Symbols.home), selectedIcon: Icon(Symbols.home), label: 'Home'),
+                  NavigationDestination(icon: Icon(Symbols.search), selectedIcon: Icon(Symbols.search), label: 'Search'),
+                  NavigationDestination(icon: Icon(Symbols.music_note), selectedIcon: Icon(Symbols.music_note), label: 'Songs'),
+                  NavigationDestination(icon: Icon(Symbols.favorite), selectedIcon: Icon(Symbols.favorite), label: 'Fav'),
+                  NavigationDestination(icon: Icon(Symbols.album), selectedIcon: Icon(Symbols.album), label: 'Albums'),
+                  NavigationDestination(icon: Icon(Symbols.artist), selectedIcon: Icon(Symbols.artist), label: 'Artists'),
+                  NavigationDestination(icon: Icon(Symbols.computer), selectedIcon: Icon(Symbols.computer), label: 'Local'),
+                ],
+              ),
+          ],
         ),
       ),
     );
@@ -401,17 +485,19 @@ class _ShellState extends State<Shell> {
       Section.home => const HomeTab(),
       Section.radio => const RadioTab(),
       Section.folders => const FoldersTab(),
+      Section.local => const LocalTab(),
       Section.songs => const SongsTab(),
       Section.favorites => const FavoritesTab(),
       Section.albums => const AlbumsTab(),
       Section.artists => const ArtistsTab(),
+      Section.search => SearchViewPage(onOpenSearch: _openSearch),
       Section.settings => const SettingsPane(),
     };
   }
 }
 
-class BottomStatusBar extends StatelessWidget {
-  const BottomStatusBar({
+class TopBar extends StatelessWidget {
+  const TopBar({
     super.key,
     required this.searchCtl,
     required this.onSearch,
@@ -420,6 +506,7 @@ class BottomStatusBar extends StatelessWidget {
     required this.canForward,
     required this.onBack,
     required this.onForward,
+    required this.onSwitchServer,
   });
 
   final TextEditingController searchCtl;
@@ -429,18 +516,16 @@ class BottomStatusBar extends StatelessWidget {
   final bool canForward;
   final VoidCallback onBack;
   final VoidCallback onForward;
+  final Future<void> Function(ServerProfile p) onSwitchServer;
 
   @override
   Widget build(BuildContext context) {
-    final player = context.watch<PlayerController>();
-    final store = context.watch<SettingsStore>();
+    final servers = context.watch<ServerStore>();
+    final current = servers.current;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: store.glass
-            ? Theme.of(context).colorScheme.surface.withValues(alpha: store.glassOpacity)
-            : Theme.of(context).colorScheme.surface,
-        border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
+        border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
       ),
       child: Row(
         children: [
@@ -469,22 +554,57 @@ class BottomStatusBar extends StatelessWidget {
             ),
           ),
           const Spacer(),
-          if (store.offlineMode)
-            const Padding(
-              padding: EdgeInsets.only(right: 8),
-              child: Chip(
-                avatar: Icon(Symbols.offline_bolt, size: 14),
-                label: Text('Offline'),
+          PopupMenuButton<String>(
+            tooltip: 'Library source',
+            child: Chip(
+              avatar: CircleAvatar(
+                  child: Text(
+                      (current?.name.isNotEmpty == true ? current!.name[0] : 'N')
+                          .toUpperCase(),
+                      style: const TextStyle(fontSize: 12))),
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(current?.name ?? 'server'),
+                  const Icon(Symbols.arrow_drop_down, size: 18),
+                ],
               ),
             ),
-          InkWell(
-            mouseCursor: SystemMouseCursors.click,
-            borderRadius: BorderRadius.circular(20),
-            onTap: onSettings,
-            child: Chip(
-              avatar: const CircleAvatar(child: Icon(Symbols.dns, size: 12)),
-              label: Text(Uri.tryParse(player.api?.baseUrl ?? '')?.host ?? 'server'),
-            ),
+            onSelected: (v) async {
+              if (v == '__manage__') {
+                if (context.mounted) {
+                  await showDialog(
+                      context: context,
+                      builder: (_) => const ManageServersDialog());
+                }
+                return;
+              }
+              final p = servers.servers.where((s) => s.id == v);
+              if (p.isNotEmpty) await onSwitchServer(p.first);
+            },
+            itemBuilder: (_) => [
+              for (final s in servers.servers)
+                PopupMenuItem(
+                  value: s.id,
+                  child: Row(
+                    children: [
+                      if (s.id == servers.currentId)
+                        const Icon(Symbols.check, size: 18),
+                      if (s.id == servers.currentId) const SizedBox(width: 6),
+                      Expanded(child: Text('${s.name} (${s.username})')),
+                    ],
+                  ),
+                ),
+              const PopupMenuDivider(),
+              const PopupMenuItem(
+                value: '__manage__',
+                child: Row(children: [
+                  Icon(Symbols.settings, size: 18),
+                  SizedBox(width: 6),
+                  Text('Manage servers…'),
+                ]),
+              ),
+            ],
           ),
           IconButton(
             icon: const Icon(Symbols.refresh),
@@ -502,14 +622,132 @@ class BottomStatusBar extends StatelessWidget {
   }
 }
 
+class ManageServersDialog extends StatefulWidget {
+  const ManageServersDialog({super.key});
+
+  @override
+  State<ManageServersDialog> createState() => _ManageServersDialogState();
+}
+
+class _ManageServersDialogState extends State<ManageServersDialog> {
+  Future<void> _edit(BuildContext context, ServerStore store, ServerProfile? p) async {
+    final name = TextEditingController(text: p?.name ?? '');
+    final url = TextEditingController(text: p?.baseUrl ?? 'http://YOUR-SERVER:4533');
+    final user = TextEditingController(text: p?.username ?? '');
+    final pass = TextEditingController(text: p?.password ?? '');
+    String? error;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text(p == null ? 'Add server' : 'Edit server'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: name, decoration: const InputDecoration(labelText: 'Name')),
+              TextField(controller: url, decoration: const InputDecoration(labelText: 'Server URL')),
+              TextField(controller: user, decoration: const InputDecoration(labelText: 'Username')),
+              TextField(controller: pass, decoration: const InputDecoration(labelText: 'Password'), obscureText: true),
+              if (error != null) ...[
+                const SizedBox(height: 8),
+                Text(error!, style: const TextStyle(color: Colors.red)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () async {
+                  final api = SubsonicApi(
+                      baseUrl: url.text.trim(),
+                      username: user.text.trim(),
+                      password: pass.text);
+                  setLocal(() => error = null);
+                  final okPing = await api.ping();
+                  setLocal(() =>
+                      error = okPing ? null : 'Could not reach that server');
+                  if (okPing && ctx.mounted) Navigator.pop(ctx, true);
+                },
+                child: const Text('Test')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    if (p == null) {
+      await store.add(ServerProfile(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        name: name.text.trim().isEmpty ? Uri.tryParse(url.text.trim())?.host ?? 'server' : name.text.trim(),
+        baseUrl: url.text.trim(),
+        username: user.text.trim(),
+        password: pass.text.isEmpty ? null : pass.text,
+      ));
+    } else {
+      p.name = name.text.trim();
+      p.baseUrl = url.text.trim();
+      p.username = user.text.trim();
+      p.password = pass.text.isEmpty ? null : pass.text;
+      await store.update(p);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<ServerStore>();
+    return AlertDialog(
+      title: Row(
+        children: [
+          const Expanded(child: Text('Servers')),
+          IconButton(
+              tooltip: 'Close',
+              icon: const Icon(Symbols.close),
+              onPressed: () => Navigator.pop(context)),
+        ],
+      ),
+      content: SizedBox(
+        width: 480,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final s in store.servers)
+              ListTile(
+                leading: CircleAvatar(child: Text(s.name.isNotEmpty ? s.name[0].toUpperCase() : '?')),
+                title: Text(s.name),
+                subtitle: Text('${s.username}@${Uri.tryParse(s.baseUrl)?.host ?? s.baseUrl}'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                        tooltip: 'Edit',
+                        icon: const Icon(Symbols.edit),
+                        onPressed: () => _edit(context, store, s)),
+                    IconButton(
+                        tooltip: 'Delete',
+                        icon: const Icon(Symbols.delete),
+                        onPressed: () => store.remove(s.id)),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => _edit(context, store, null),
+              icon: const Icon(Symbols.add),
+              label: const Text('Add server'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class Sidebar extends StatelessWidget {
   const Sidebar({
     super.key,
     required this.section,
     required this.collapsed,
     required this.onFold,
-    required this.searchCtl,
-    required this.onSearch,
     required this.playlistsFuture,
     required this.playlistsOpen,
     required this.onTogglePlaylists,
@@ -521,8 +759,6 @@ class Sidebar extends StatelessWidget {
   final Section section;
   final bool collapsed;
   final VoidCallback onFold;
-  final TextEditingController searchCtl;
-  final void Function(String q) onSearch;
   final Future<List<Map<String, dynamic>>>? playlistsFuture;
   final bool playlistsOpen;
   final VoidCallback onTogglePlaylists;
@@ -580,25 +816,6 @@ class Sidebar extends StatelessWidget {
               ],
             ),
           ),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: collapsed ? 8 : 12, vertical: 4),
-            child: collapsed
-                ? IconButton(
-                    tooltip: 'Search',
-                    icon: const Icon(Symbols.search),
-                    onPressed: () => onSearch(''),
-                  )
-                : TextField(
-                    controller: searchCtl,
-                    decoration: InputDecoration(
-                      hintText: 'Songs, artists and more',
-                      prefixIcon: const Icon(Symbols.search),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(20)),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                    ),
-                    onSubmitted: onSearch,
-                  ),
-          ),
           Expanded(
             child: collapsed
                 ? ListView(
@@ -607,13 +824,14 @@ class Sidebar extends StatelessWidget {
                       railBtn(Section.home, Symbols.home, 'Home'),
                       railBtn(Section.radio, Symbols.radio, 'Radio'),
                       railBtn(Section.folders, Symbols.folder, 'Folders'),
+                      railBtn(Section.local, Symbols.computer, 'Local'),
                       const Divider(),
                       railBtn(Section.songs, Symbols.music_note, 'Songs'),
                       railBtn(Section.favorites, Symbols.favorite, 'Favorites'),
                       railBtn(Section.albums, Symbols.album, 'Albums'),
                       railBtn(Section.artists, Symbols.artist, 'Artists'),
-                  ],
-                )
+                    ],
+                  )
                 : ListView(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     children: [
@@ -624,6 +842,7 @@ class Sidebar extends StatelessWidget {
                       item(Section.home, Symbols.home, 'Home'),
                       item(Section.radio, Symbols.radio, 'Radio'),
                       item(Section.folders, Symbols.folder, 'Folders'),
+                      item(Section.local, Symbols.computer, 'Local'),
                       const Padding(
                         padding: EdgeInsets.fromLTRB(12, 12, 12, 4),
                         child: Text('My Music', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -1143,22 +1362,92 @@ class _AccountSettings extends StatelessWidget {
   Widget build(BuildContext context) {
     final player = context.watch<PlayerController>();
     final api = player.api;
+    final servers = context.watch<ServerStore>();
+    final local = context.watch<LocalStore>();
+    final pathCtl = TextEditingController();
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Center(child: HuskyMascot(size: 96)),
-        const SizedBox(height: 12),
+        const Center(child: HuskyMascot(size: 72)),
+        const SizedBox(height: 8),
+        const Text('Servers', style: TextStyle(fontWeight: FontWeight.bold)),
+        for (final s in servers.servers)
+          ListTile(
+            mouseCursor: SystemMouseCursors.click,
+            leading: CircleAvatar(
+                backgroundColor: s.id == servers.currentId
+                    ? Theme.of(context).colorScheme.primaryContainer
+                    : null,
+                child: Text(s.name.isNotEmpty ? s.name[0].toUpperCase() : '?')),
+            title: Text(s.name),
+            subtitle: Text('${s.username}@${Uri.tryParse(s.baseUrl)?.host ?? s.baseUrl}'),
+            trailing: s.id == servers.currentId ? const Icon(Symbols.check) : null,
+            onTap: () {},
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: () async {
+              await showDialog(
+                  context: context, builder: (_) => const ManageServersDialog());
+            },
+            icon: const Icon(Symbols.settings),
+            label: const Text('Manage servers…'),
+          ),
+        ),
+        const Divider(),
+        const Text('This device', style: TextStyle(fontWeight: FontWeight.bold)),
+        if (local.folders.isEmpty)
+          const ListTile(
+              leading: Icon(Symbols.computer),
+              title: Text('No local folders yet')),
+        for (final f in local.folders)
+          ListTile(
+            leading: const Icon(Symbols.folder),
+            title: Text(f),
+            trailing: IconButton(
+              tooltip: 'Remove',
+              icon: const Icon(Symbols.delete),
+              onPressed: () => local.removeFolder(f),
+            ),
+          ),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: pathCtl,
+                decoration: const InputDecoration(
+                  hintText: '/path/to/Music',
+                  labelText: 'Music folder',
+                  border: OutlineInputBorder(),
+                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              onPressed: () async {
+                try {
+                  await local.addFolder(pathCtl.text.trim());
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text('$e')));
+                  }
+                }
+              },
+              icon: const Icon(Symbols.add),
+              label: const Text('Add'),
+            ),
+          ],
+        ),
+        const Divider(),
         ListTile(
           leading: const Icon(Symbols.dns),
-          title: const Text('Server'),
-          subtitle: Text(api?.baseUrl ?? ''),
+          title: const Text('Active connection'),
+          subtitle: Text('${api?.username ?? ''}@${Uri.tryParse(api?.baseUrl ?? '')?.host ?? ''}'),
         ),
-        ListTile(
-          leading: const Icon(Symbols.person),
-          title: const Text('User'),
-          subtitle: Text(api?.username ?? ''),
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: () async {
             final prefs = await SharedPreferences.getInstance();

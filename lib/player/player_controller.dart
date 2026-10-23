@@ -14,7 +14,8 @@ class PlayerController extends ChangeNotifier {
     _player.stream.completed.listen((done) {
       if (done == true) {
         final song = currentSong;
-        if (song != null && radioLabel == null) {
+        final id = song?['id']?.toString() ?? '';
+        if (song != null && radioLabel == null && !id.startsWith('local:')) {
           try {
             api?.scrobble(song['id'] as String);
           } catch (_) {}
@@ -75,6 +76,31 @@ class PlayerController extends ChangeNotifier {
     radioLabel = null;
     queue = songs;
     await _playIndex(start.clamp(0, songs.length - 1));
+  }
+
+  Future<void> playLocal(List<Map<String, dynamic>> songs, {int start = 0}) async {
+    if (songs.isEmpty) return;
+    radioLabel = null;
+    queue = songs;
+    queueIndex = start.clamp(0, songs.length - 1);
+    await _playLocalIndex(queueIndex);
+  }
+
+  Future<void> _playLocalIndex(int i) async {
+    if (i < 0 || i >= queue.length) return;
+    queueIndex = i;
+    final song = queue[i];
+    currentLabel = '${song['title'] ?? '?'} — ${song['artist'] ?? ''}';
+    currentCoverId = (song['coverArt'] ?? song['albumId'])?.toString();
+    stateLabel = 'loading';
+    notifyListeners();
+    try {
+      await _player.open(Media('file://${song['path']}'));
+      await _player.play();
+    } catch (e) {
+      stateLabel = 'error: $e';
+      notifyListeners();
+    }
   }
 
   Future<void> playRadio(String streamUrl, String name) async {
@@ -145,6 +171,7 @@ class PlayerController extends ChangeNotifier {
   Future<void> _playIndex(int i) async {
     final client = api;
     if (client == null || i < 0 || i >= queue.length) return;
+    if (queue[i]['path'] != null) return _playLocalIndex(i);
     queueIndex = i;
     final song = queue[i];
     currentLabel = '${song['title'] ?? '?'} — ${song['artist'] ?? ''}';

@@ -283,6 +283,74 @@ class _FoldersTabState extends State<FoldersTab> {
   }
 }
 
+class SearchViewPage extends StatefulWidget {
+  const SearchViewPage({super.key, required this.onOpenSearch});
+
+  final void Function(String q) onOpenSearch;
+
+  @override
+  State<SearchViewPage> createState() => _SearchViewPageState();
+}
+
+class _SearchViewPageState extends State<SearchViewPage> {
+  final query = TextEditingController();
+  Future<Map<String, List<Map<String, dynamic>>>>? _future;
+
+  @override
+  void dispose() {
+    query.dispose();
+    super.dispose();
+  }
+
+  void _run([String? q]) {
+    final text = (q ?? query.text).trim();
+    if (text.isEmpty) return;
+    query.text = text;
+    setState(() => _future = context.read<PlayerController>().api!.search(text));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final player = context.watch<PlayerController>();
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: TextField(
+            controller: query,
+            decoration: InputDecoration(
+              hintText: 'Songs, artists and more',
+              prefixIcon: const Icon(Symbols.search),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(20)),
+              contentPadding: const EdgeInsets.symmetric(vertical: 8),
+            ),
+            onSubmitted: _run,
+          ),
+        ),
+        Expanded(
+          child: _future == null
+              ? const Center(child: Text('Search your husky library'))
+              : FutureBuilder<Map<String, List<Map<String, dynamic>>>>(
+                  future: _future,
+                  builder: (context, snap) {
+                    if (snap.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    if (snap.hasError) return Center(child: Text('Failed: ${snap.error}'));
+                    final songs = snap.data?['songs'] ?? [];
+                    if (songs.isEmpty) return const Center(child: Text('No results'));
+                    return SongTable(
+                      songs: songs,
+                      onPlay: (visible, start) => player.playSongs(visible, start: start),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
+
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key, this.initial});
 
