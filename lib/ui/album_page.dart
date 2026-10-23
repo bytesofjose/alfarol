@@ -29,7 +29,6 @@ class _AlbumPageState extends State<AlbumPage> {
   Widget build(BuildContext context) {
     final player = context.watch<PlayerController>();
     final api = player.api!;
-    final coverId = (widget.album['coverArt'] ?? widget.album['id']).toString();
     return Scaffold(
       appBar: AppBar(title: Text('${widget.album['name'] ?? widget.album['title'] ?? 'Album'}')),
       body: FutureBuilder<List<Map<String, dynamic>>>(
@@ -48,7 +47,7 @@ class _AlbumPageState extends State<AlbumPage> {
                 title: '${widget.album['name'] ?? widget.album['title'] ?? 'Album'}',
                 stats:
                     '${widget.album['artist'] ?? ''} · ${songs.length} tracks · ${fmtDuration(total)}',
-                coverUrl: api.coverUrl(coverId, size: 400),
+                coverUrl: randomCover(api, songs),
                 onPlayAll: songs.isEmpty ? null : () => player.playSongs(songs),
                 onDownloadAll: songs.isEmpty
                     ? null
