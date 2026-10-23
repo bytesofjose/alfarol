@@ -84,8 +84,7 @@ class SubsonicApi {
     return albums.cast<Map<String, dynamic>>();
   }
 
-  Future<Map<String, List<Map<String, dynamic>>>> search(String query, {int count = 25}) async {
-    final sub = await _get('search3.view', {
+  Future<Map<String, List<Map<String, dynamic>>>> search(String query, {int count = 25}) async {    final sub = await _get('search3.view', {
       'query': query,
       'songCount': '$count',
       'albumCount': '$count',
@@ -105,5 +104,119 @@ class SubsonicApi {
 
   String coverUrl(String id, {int size = 300}) {
     return _uri('getCoverArt.view', {'id': id, 'size': '$size'}).toString();
+  }
+
+  Future<List<Map<String, dynamic>>> getPlaylists() async {
+    final sub = await _get('getPlaylists.view');
+    final list = (sub['playlists']?['playlist'] as List?) ?? [];
+    return list.cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> getPlaylist(String id) async {
+    final sub = await _get('getPlaylist.view', {'id': id});
+    return (sub['playlist'] as Map?)?.cast<String, dynamic>() ?? {};
+  }
+
+  Future<String> createPlaylist(String name) async {
+    final sub = await _get('createPlaylist.view', {'name': name});
+    final pl = (sub['playlist'] as Map?) ?? {};
+    return '${pl['id'] ?? ''}';
+  }
+
+  Future<void> updatePlaylist(String playlistId, {List<String>? songIdsToAdd, List<int>? songIndexesToRemove}) async {
+    final extra = <String, String>{'playlistId': playlistId};
+    if (songIdsToAdd != null) {
+      for (var i = 0; i < songIdsToAdd.length; i++) {
+        extra['songIdToAdd'] = songIdsToAdd[i];
+        if (i < songIdsToAdd.length - 1) {
+          await _get('updatePlaylist.view', Map.of(extra));
+          extra.remove('songIdToAdd');
+        }
+      }
+    }
+    if (songIndexesToRemove != null) {
+      for (var i = 0; i < songIndexesToRemove.length; i++) {
+        extra['songIndexToRemove'] = '${songIndexesToRemove[i]}';
+        if (i < songIndexesToRemove.length - 1) {
+          await _get('updatePlaylist.view', Map.of(extra));
+          extra.remove('songIndexToRemove');
+        }
+      }
+    }
+    await _get('updatePlaylist.view', extra);
+  }
+
+  Future<void> deletePlaylist(String id) async {
+    await _get('deletePlaylist.view', {'id': id});
+  }
+
+  Future<Map<String, List<Map<String, dynamic>>>> getStarred() async {
+    final sub = await _get('getStarred2.view');
+    final s = (sub['starred2'] as Map?) ?? {};
+    List<Map<String, dynamic>> castList(String key) =>
+        ((s[key] as List?) ?? []).cast<Map<String, dynamic>>();
+    return {'songs': castList('song'), 'albums': castList('album'), 'artists': castList('artist')};
+  }
+
+  Future<void> star(String id) => _get('star.view', {'id': id});
+  Future<void> unstar(String id) => _get('unstar.view', {'id': id});
+  Future<void> scrobble(String id) => _get('scrobble.view', {'id': id, 'submission': 'true'});
+
+  Future<List<Map<String, dynamic>>> getRandomSongs({int size = 25, String? genre, int? fromYear, int? toYear}) async {
+    final extra = <String, String>{'size': '$size'};
+    if (genre != null) extra['genre'] = genre;
+    if (fromYear != null) extra['fromYear'] = '$fromYear';
+    if (toYear != null) extra['toYear'] = '$toYear';
+    final sub = await _get('getRandomSongs.view', extra);
+    final list = (sub['randomSongs']?['song'] as List?) ?? [];
+    return list.cast<Map<String, dynamic>>();
+  }
+
+  Future<List<Map<String, dynamic>>> getNewestSongs({int albumCount = 20}) async {
+    final albums = await getAlbumList(type: 'newest', size: albumCount);
+    final out = <Map<String, dynamic>>[];
+    for (final a in albums) {
+      try {
+        out.addAll(await getAlbumSongs(a['id'] as String));
+      } catch (_) {}
+    }
+    return out;
+  }
+
+  Future<List<Map<String, dynamic>>> getRadioStations() async {
+    final sub = await _get('getInternetRadioStations.view');
+    final list = (sub['internetRadioStations']?['internetRadioStation'] as List?) ?? [];
+    return list.cast<Map<String, dynamic>>();
+  }
+
+  Future<List<Map<String, dynamic>>> getMusicFolders() async {
+    final sub = await _get('getMusicFolders.view');
+    final list = (sub['musicFolders']?['musicFolder'] as List?) ?? [];
+    return list.cast<Map<String, dynamic>>();
+  }
+
+  Future<List<Map<String, dynamic>>> getIndexArtists({String? musicFolderId}) async {
+    final extra = <String, String>{};
+    if (musicFolderId != null) extra['musicFolderId'] = musicFolderId;
+    final sub = await _get('getArtists.view', extra);
+    final out = <Map<String, dynamic>>[];
+    final indexes = (sub['artists']?['index'] as List?) ?? [];
+    for (final idx in indexes) {
+      final artists = ((idx as Map)['artist'] as List?) ?? [];
+      out.addAll(artists.cast<Map<String, dynamic>>());
+    }
+    return out;
+  }
+
+  Future<String> getLyrics(String songId) async {
+    final sub = await _get('getLyricsBySongId.view', {'id': songId});
+    final ll = sub['lyricsList'];
+    final structured = (ll is Map) ? ll['structuredLyrics'] : null;
+    if (structured is List && structured.isNotEmpty) {
+      final lines = ((structured.first as Map)['line'] as List?) ?? [];
+      return lines.map((l) => '${(l as Map)['value'] ?? ''}').join('\n');
+    }
+    if (ll is Map && ll['lyrics'] != null) return '${ll['lyrics']}';
+    return '';
   }
 }

@@ -12,7 +12,15 @@ class PlayerController extends ChangeNotifier {
       notifyListeners();
     });
     _player.stream.completed.listen((done) {
-      if (done == true) next();
+      if (done == true) {
+        final song = currentSong;
+        if (song != null && radioLabel == null) {
+          try {
+            api?.scrobble(song['id'] as String);
+          } catch (_) {}
+        }
+        next();
+      }
     });
     _player.stream.error.listen((e) {
       stateLabel = 'error: $e';
@@ -28,6 +36,9 @@ class PlayerController extends ChangeNotifier {
   String stateLabel = 'idle';
   List<Map<String, dynamic>> queue = [];
   int queueIndex = 0;
+  bool shuffle = false;
+  double volume = 1.0;
+  String? radioLabel;
 
   Player get raw => _player;
 
@@ -40,6 +51,8 @@ class PlayerController extends ChangeNotifier {
     api = null;
     queue = [];
     queueIndex = 0;
+    radioLabel = null;
+    shuffle = false;
     currentLabel = null;
     currentCoverId = null;
     stateLabel = 'idle';
@@ -53,8 +66,54 @@ class PlayerController extends ChangeNotifier {
   Future<void> playSongs(List<Map<String, dynamic>> songs, {int start = 0}) async {
     final client = api;
     if (client == null || songs.isEmpty) return;
+    radioLabel = null;
     queue = songs;
     await _playIndex(start.clamp(0, songs.length - 1));
+  }
+
+  Future<void> playRadio(String streamUrl, String name) async {
+    radioLabel = name;
+    queue = [];
+    queueIndex = 0;
+    currentLabel = name;
+    currentCoverId = null;
+    stateLabel = 'loading';
+    notifyListeners();
+    try {
+      await _player.open(Media(streamUrl));
+      await _player.play();
+    } catch (e) {
+      stateLabel = 'error: $e';
+      notifyListeners();
+    }
+  }
+
+  Future<void> toggleStar(Map<String, dynamic> song) async {
+    final client = api;
+    if (client == null) return;
+    final id = song['id'] as String;
+    try {
+      if (song['starred'] != null) {
+        await client.unstar(id);
+        song.remove('starred');
+      } else {
+        await client.star(id);
+        song['starred'] = DateTime.now().toIso8601String();
+      }
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> setVolume(double v) async {
+    volume = v.clamp(0.0, 1.0);
+    await _player.setVolume(volume);
+    notifyListeners();
+  }
+
+  void toggleShuffle() {
+    shuffle = !shuffle;
+    stateLabel = shuffle ? 'shuffle on' : 'playing';
+    notifyListeners();
   }
 
   Future<void> playAlbum(String albumId, {String? label}) async {
@@ -95,7 +154,16 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
-  Future<void> next() => _playIndex(queueIndex + 1);
+  Future<void> next() {
+    if (shuffle && queue.length > 1) {
+      var n = queueIndex;
+      while (n == queueIndex) {
+        n = DateTime.now().microsecondsSinceEpoch % queue.length;
+      }
+      return _playIndex(n);
+    }
+    return _playIndex(queueIndex + 1);
+  }
   Future<void> prev() async {
     if (_player.state.position > const Duration(seconds: 3)) {
       await _player.seek(Duration.zero);

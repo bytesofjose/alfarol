@@ -1,0 +1,380 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../player/player_controller.dart';
+import 'widgets.dart';
+import 'album_page.dart';
+
+class PlaylistsTab extends StatefulWidget {
+  const PlaylistsTab({super.key, this.onOpen});
+
+  final void Function(Map<String, dynamic> playlist)? onOpen;
+
+  @override
+  State<PlaylistsTab> createState() => _PlaylistsTabState();
+}
+
+class _PlaylistsTabState extends State<PlaylistsTab> {
+  Future<List<Map<String, dynamic>>>? _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    _future = context.read<PlayerController>().api!.getPlaylists();
+    setState(() {});
+  }
+
+  Future<void> _create() async {
+    final api = context.read<PlayerController>().api!;
+    final name = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('New playlist'),
+        content: TextField(controller: name, decoration: const InputDecoration(labelText: 'Name'), autofocus: true),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Create')),
+        ],
+      ),
+    );
+    if (ok == true && name.text.trim().isNotEmpty) {
+      await api.createPlaylist(name.text.trim());
+      if (mounted) _load();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _future,
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snap.hasError) return Center(child: Text('Failed: ${snap.error}'));
+          final lists = snap.data ?? [];
+          if (lists.isEmpty) return const Center(child: Text('No playlists yet'));
+          return RefreshIndicator(
+            onRefresh: () async => _load(),
+            child: ListView.builder(
+              itemCount: lists.length,
+              itemBuilder: (_, i) {
+                final p = lists[i];
+                final api = context.read<PlayerController>().api!;
+                final coverId = (p['coverArt'] ?? p['id']).toString();
+                return ListTile(
+                  leading: Cover(url: api.coverUrl(coverId, size: 100), size: 44),
+                  title: Text('${p['name'] ?? '?'}'),
+                  subtitle: Text('${p['songCount'] ?? 0} songs'),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () async {
+                      await api.deletePlaylist(p['id'] as String);
+                      _load();
+                    },
+                  ),
+                  onTap: () {
+                    if (widget.onOpen != null) {
+                      widget.onOpen!(p);
+                    } else {
+                      Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => PlaylistPage(playlist: p)));
+                    }
+                  },
+                );
+              },
+            ),
+          );
+        },
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _create,
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+}
+
+class PlaylistPage extends StatefulWidget {
+  const PlaylistPage({super.key, required this.playlist});
+
+  final Map<String, dynamic> playlist;
+
+  @override
+  State<PlaylistPage> createState() => _PlaylistPageState();
+}
+
+class _PlaylistPageState extends State<PlaylistPage> {
+  Future<Map<String, dynamic>>? _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    _future = context
+        .read<PlayerController>()
+        .api!
+        .getPlaylist(widget.playlist['id'] as String);
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final player = context.watch<PlayerController>();
+    final api = player.api!;
+    final coverId = (widget.playlist['coverArt'] ?? widget.playlist['id']).toString();
+    return Scaffold(
+      appBar: AppBar(title: Text('${widget.playlist['name'] ?? 'Playlist'}')),
+      body: FutureBuilder<Map<String, dynamic>>(
+        future: _future,
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snap.hasError) return Center(child: Text('Failed: ${snap.error}'));
+          final songs = ((snap.data?['entry'] as List?) ?? []).cast<Map<String, dynamic>>();
+          return ListView.builder(
+            itemCount: songs.length + 1,
+            itemBuilder: (_, i) {
+              if (i == 0) {
+                return Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Cover(url: api.coverUrl(coverId, size: 400), size: 120, radius: 12),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${widget.playlist['name'] ?? ''}',
+                                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                            Text('${songs.length} tracks',
+                                style: Theme.of(context).textTheme.bodySmall),
+                            const SizedBox(height: 8),
+                            FilledButton.icon(
+                              onPressed: songs.isEmpty ? null : () => player.playSongs(songs),
+                              icon: const Icon(Icons.play_arrow),
+                              label: const Text('Play all'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }
+              final s = songs[i - 1];
+              return Dismissible(
+                key: ValueKey('${s['id']}_$i'),
+                direction: DismissDirection.endToStart,
+                background: Container(
+                  color: Colors.red,
+                  alignment: Alignment.centerRight,
+                  padding: const EdgeInsets.only(right: 16),
+                  child: const Icon(Icons.delete, color: Colors.white),
+                ),
+                onDismissed: (_) async {
+                  await api.updatePlaylist(widget.playlist['id'] as String,
+                      songIndexesToRemove: [i - 1]);
+                  _load();
+                },
+                child: SongRow(song: s, number: i, onTap: () => player.playSongs(songs, start: i - 1)),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+class RadioTab extends StatefulWidget {
+  const RadioTab({super.key});
+
+  @override
+  State<RadioTab> createState() => _RadioTabState();
+}
+
+class _RadioTabState extends State<RadioTab> {
+  late Future<List<Map<String, dynamic>>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = context.read<PlayerController>().api!.getRadioStations();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final player = context.watch<PlayerController>();
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _future,
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snap.hasError) return Center(child: Text('Failed: ${snap.error}'));
+        final stations = snap.data ?? [];
+        if (stations.isEmpty) return const Center(child: Text('No radio stations on the server'));
+        return ListView.builder(
+          itemCount: stations.length,
+          itemBuilder: (_, i) {
+            final s = stations[i];
+            return ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.radio)),
+              title: Text('${s['name'] ?? '?'}'),
+              subtitle: Text('${s['genre'] ?? ''} · ${s['bitRate'] ?? ''}kbps'),
+              trailing: const Icon(Icons.play_arrow),
+              onTap: () => player.playRadio('${s['streamUrl']}', '${s['name'] ?? 'Radio'}'),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class FoldersTab extends StatefulWidget {
+  const FoldersTab({super.key});
+
+  @override
+  State<FoldersTab> createState() => _FoldersTabState();
+}
+
+class _FoldersTabState extends State<FoldersTab> {
+  late Future<List<Map<String, dynamic>>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = context.read<PlayerController>().api!.getIndexArtists();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _future,
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snap.hasError) return Center(child: Text('Failed: ${snap.error}'));
+        final artists = snap.data ?? [];
+        return ListView.builder(
+          itemCount: artists.length,
+          itemBuilder: (_, i) {
+            final a = artists[i];
+            return ListTile(
+              leading: const Icon(Icons.folder_outlined),
+              title: Text('${a['name'] ?? '?'}'),
+              subtitle: Text('${a['albumCount'] ?? 0} albums'),
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => ArtistPage(artist: a))),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class SearchPage extends StatefulWidget {
+  const SearchPage({super.key, this.initial});
+
+  final String? initial;
+
+  @override
+  State<SearchPage> createState() => _SearchPageState();
+}
+
+class _SearchPageState extends State<SearchPage> {
+  late final TextEditingController query;
+  Future<Map<String, List<Map<String, dynamic>>>>? _future;
+
+  @override
+  void initState() {
+    super.initState();
+    query = TextEditingController(text: widget.initial ?? '');
+    if (query.text.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _run());
+    }
+  }
+
+  void _run() {
+    final q = query.text.trim();
+    if (q.isEmpty) return;
+    setState(() => _future = context.read<PlayerController>().api!.search(q));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final player = context.watch<PlayerController>();
+    return Scaffold(
+      appBar: AppBar(
+        title: TextField(
+          controller: query,
+          decoration: const InputDecoration(hintText: 'Songs, artists and more', border: InputBorder.none),
+          autofocus: widget.initial == null,
+          onSubmitted: (_) => _run(),
+        ),
+        actions: [IconButton(icon: const Icon(Icons.search), onPressed: _run)],
+      ),
+      body: _future == null
+          ? const Center(child: Text('Search your husky library'))
+          : FutureBuilder<Map<String, List<Map<String, dynamic>>>>(
+              future: _future,
+              builder: (context, snap) {
+                if (snap.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snap.hasError) return Center(child: Text('Failed: ${snap.error}'));
+                final songs = snap.data?['songs'] ?? [];
+                final albums = snap.data?['albums'] ?? [];
+                final artists = snap.data?['artists'] ?? [];
+                if (songs.isEmpty && albums.isEmpty && artists.isEmpty) {
+                  return const Center(child: Text('No results'));
+                }
+                return ListView(
+                  children: [
+                    if (songs.isNotEmpty) ...[
+                      const ListTile(title: Text('Songs', style: TextStyle(fontWeight: FontWeight.bold))),
+                      for (final s in songs)
+                        SongRow(song: s, onTap: () => player.playSongs(songs, start: songs.indexOf(s))),
+                    ],
+                    if (albums.isNotEmpty) ...[
+                      const ListTile(title: Text('Albums', style: TextStyle(fontWeight: FontWeight.bold))),
+                      for (final a in albums)
+                        ListTile(
+                          title: Text('${a['name'] ?? a['title'] ?? '?'}'),
+                          subtitle: Text('${a['artist'] ?? ''}'),
+                          trailing: const Icon(Icons.album_outlined),
+                          onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => AlbumPage(album: a))),
+                        ),
+                    ],
+                    if (artists.isNotEmpty) ...[
+                      const ListTile(title: Text('Artists', style: TextStyle(fontWeight: FontWeight.bold))),
+                      for (final a in artists)
+                        ListTile(
+                          title: Text('${a['name'] ?? '?'}'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => ArtistPage(artist: a))),
+                        ),
+                    ],
+                  ],
+                );
+              },
+            ),
+    );
+  }
+}
