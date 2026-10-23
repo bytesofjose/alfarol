@@ -57,6 +57,18 @@ class SubsonicApi {
     return list.cast<Map<String, dynamic>>();
   }
 
+  Future<List<Map<String, dynamic>>> getAlbumSongs(String albumId) async {
+    final res = await http
+        .get(_uri('getAlbum.view', {'id': albumId}))
+        .timeout(const Duration(seconds: 15));
+    if (res.statusCode != 200) throw StateError('HTTP ${res.statusCode}');
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    final sub = body['subsonic-response'] as Map<String, dynamic>;
+    if (sub['status'] != 'ok') throw StateError(sub['error']?['message'] ?? 'API error');
+    final songs = (sub['album']?['song'] as List?) ?? [];
+    return songs.cast<Map<String, dynamic>>();
+  }
+
   String streamUrl(String songId, {int? maxBitRate}) {
     final extra = <String, String>{'id': songId};
     if (maxBitRate != null) extra['maxBitRate'] = '$maxBitRate';
