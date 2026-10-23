@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../player/player_controller.dart';
@@ -72,7 +73,7 @@ class _PlaylistsTabState extends State<PlaylistsTab> {
                   title: Text('${p['name'] ?? '?'}'),
                   subtitle: Text('${p['songCount'] ?? 0} songs'),
                   trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline),
+                    icon: const Icon(Symbols.delete_outline),
                     onPressed: () async {
                       await api.deletePlaylist(p['id'] as String);
                       _load();
@@ -94,7 +95,7 @@ class _PlaylistsTabState extends State<PlaylistsTab> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: _create,
-        child: const Icon(Icons.add),
+        child: const Icon(Symbols.add),
       ),
     );
   }
@@ -141,55 +142,48 @@ class _PlaylistPageState extends State<PlaylistPage> {
           }
           if (snap.hasError) return Center(child: Text('Failed: ${snap.error}'));
           final songs = ((snap.data?['entry'] as List?) ?? []).cast<Map<String, dynamic>>();
-          return ListView.builder(
-            itemCount: songs.length + 1,
-            itemBuilder: (_, i) {
-              if (i == 0) {
-                return Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      Cover(url: api.coverUrl(coverId, size: 400), size: 120, radius: 12),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('${widget.playlist['name'] ?? ''}',
-                                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                            Text('${songs.length} tracks',
-                                style: Theme.of(context).textTheme.bodySmall),
-                            const SizedBox(height: 8),
-                            FilledButton.icon(
-                              onPressed: songs.isEmpty ? null : () => player.playSongs(songs),
-                              icon: const Icon(Icons.play_arrow),
-                              label: const Text('Play all'),
-                            ),
-                          ],
-                        ),
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Cover(url: api.coverUrl(coverId, size: 400), size: 120, radius: 12),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('${widget.playlist['name'] ?? ''}',
+                              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 8),
+                          FilledButton.icon(
+                            onPressed: songs.isEmpty ? null : () => player.playSongs(songs),
+                            icon: const Icon(Symbols.play_arrow),
+                            label: const Text('Play all'),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                );
-              }
-              final s = songs[i - 1];
-              return Dismissible(
-                key: ValueKey('${s['id']}_$i'),
-                direction: DismissDirection.endToStart,
-                background: Container(
-                  color: Colors.red,
-                  alignment: Alignment.centerRight,
-                  padding: const EdgeInsets.only(right: 16),
-                  child: const Icon(Icons.delete, color: Colors.white),
+                    ),
+                  ],
                 ),
-                onDismissed: (_) async {
-                  await api.updatePlaylist(widget.playlist['id'] as String,
-                      songIndexesToRemove: [i - 1]);
-                  _load();
-                },
-                child: SongRow(song: s, number: i, onTap: () => player.playSongs(songs, start: i - 1)),
-              );
-            },
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: SongTable(
+                  songs: songs,
+                  showNumbers: true,
+                  onPlay: (visible, start) => player.playSongs(visible, start: start),
+                  onRemove: (song) async {
+                    final idx = songs.indexWhere((s) => s['id'] == song['id']);
+                    if (idx < 0) return;
+                    await api.updatePlaylist(widget.playlist['id'] as String,
+                        songIndexesToRemove: [idx]);
+                    _load();
+                  },
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -230,10 +224,10 @@ class _RadioTabState extends State<RadioTab> {
           itemBuilder: (_, i) {
             final s = stations[i];
             return ListTile(
-              leading: const CircleAvatar(child: Icon(Icons.radio)),
+              leading: const CircleAvatar(child: Icon(Symbols.radio)),
               title: Text('${s['name'] ?? '?'}'),
               subtitle: Text('${s['genre'] ?? ''} · ${s['bitRate'] ?? ''}kbps'),
-              trailing: const Icon(Icons.play_arrow),
+              trailing: const Icon(Symbols.play_arrow),
               onTap: () => player.playRadio('${s['streamUrl']}', '${s['name'] ?? 'Radio'}'),
             );
           },
@@ -274,7 +268,7 @@ class _FoldersTabState extends State<FoldersTab> {
           itemBuilder: (_, i) {
             final a = artists[i];
             return ListTile(
-              leading: const Icon(Icons.folder_outlined),
+              leading: const Icon(Symbols.folder),
               title: Text('${a['name'] ?? '?'}'),
               subtitle: Text('${a['albumCount'] ?? 0} albums'),
               onTap: () => Navigator.of(context)
@@ -326,7 +320,7 @@ class _SearchPageState extends State<SearchPage> {
           autofocus: widget.initial == null,
           onSubmitted: (_) => _run(),
         ),
-        actions: [IconButton(icon: const Icon(Icons.search), onPressed: _run)],
+        actions: [IconButton(icon: const Icon(Symbols.search), onPressed: _run)],
       ),
       body: _future == null
           ? const Center(child: Text('Search your husky library'))
@@ -356,7 +350,7 @@ class _SearchPageState extends State<SearchPage> {
                         ListTile(
                           title: Text('${a['name'] ?? a['title'] ?? '?'}'),
                           subtitle: Text('${a['artist'] ?? ''}'),
-                          trailing: const Icon(Icons.album_outlined),
+                          trailing: const Icon(Symbols.album),
                           onTap: () => Navigator.of(context).push(
                               MaterialPageRoute(builder: (_) => AlbumPage(album: a))),
                         ),
@@ -366,7 +360,7 @@ class _SearchPageState extends State<SearchPage> {
                       for (final a in artists)
                         ListTile(
                           title: Text('${a['name'] ?? '?'}'),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: const Icon(Symbols.chevron_right),
                           onTap: () => Navigator.of(context).push(
                               MaterialPageRoute(builder: (_) => ArtistPage(artist: a))),
                         ),

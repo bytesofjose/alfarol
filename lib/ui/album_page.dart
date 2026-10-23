@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../player/player_controller.dart';
@@ -39,41 +40,42 @@ class _AlbumPageState extends State<AlbumPage> {
           }
           if (snap.hasError) return Center(child: Text('Failed: ${snap.error}'));
           final songs = snap.data ?? [];
-          return ListView.builder(
-            itemCount: songs.length + 1,
-            itemBuilder: (_, i) {
-              if (i == 0) {
-                return Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      Cover(url: api.coverUrl(coverId, size: 400), size: 120, radius: 12),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('${widget.album['name'] ?? widget.album['title'] ?? ''}',
-                                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                            Text('${widget.album['artist'] ?? ''}'),
-                            Text('${songs.length} tracks',
-                                style: Theme.of(context).textTheme.bodySmall),
-                            const SizedBox(height: 8),
-                            FilledButton.icon(
-                              onPressed: songs.isEmpty ? null : () => player.playSongs(songs),
-                              icon: const Icon(Icons.play_arrow),
-                              label: const Text('Play all'),
-                            ),
-                          ],
-                        ),
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Cover(url: api.coverUrl(coverId, size: 400), size: 120, radius: 12),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('${widget.album['name'] ?? widget.album['title'] ?? ''}',
+                              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                          Text('${widget.album['artist'] ?? ''}'),
+                          const SizedBox(height: 8),
+                          FilledButton.icon(
+                            onPressed: songs.isEmpty ? null : () => player.playSongs(songs),
+                            icon: const Icon(Symbols.play_arrow),
+                            label: const Text('Play all'),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                );
-              }
-              final s = songs[i - 1];
-              return SongRow(song: s, number: i, onTap: () => player.playSongs(songs, start: i - 1));
-            },
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: SongTable(
+                  songs: songs,
+                  showNumbers: true,
+                  onPlay: (visible, start) => player.playSongs(visible, start: start),
+                ),
+              ),
+            ],
           );
         },
       ),
