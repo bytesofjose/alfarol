@@ -165,13 +165,16 @@ class _ConnectPageState extends State<ConnectPage> {
                   Text(error!, style: const TextStyle(color: Colors.red)),
                   const SizedBox(height: 8),
                 ],
-                CheckboxListTile(
-                  value: keepLogged,
-                  onChanged: (v) => setState(() => keepLogged = v ?? false),
-                  title: const Text('Keep me logged in'),
-                  controlAffinity: ListTileControlAffinity.leading,
-                  contentPadding: EdgeInsets.zero,
+                Row(
+                  children: [
+                    Checkbox(
+                      value: keepLogged,
+                      onChanged: (v) => setState(() => keepLogged = v ?? false),
+                    ),
+                    const Text('Keep me logged in'),
+                  ],
                 ),
+                const SizedBox(height: 16),
                 FilledButton(
                   onPressed: busy ? null : _connect,
                   child: Padding(
