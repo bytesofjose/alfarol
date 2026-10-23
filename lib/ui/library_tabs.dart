@@ -303,7 +303,7 @@ class _LocalTabState extends State<LocalTab> {
                 child: TextField(
                   controller: pathCtl,
                   decoration: const InputDecoration(
-                    hintText: '/path/to/Music',
+                    hintText: '~/Music',
                     labelText: 'Music folder',
                     border: OutlineInputBorder(),
                     contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -327,6 +327,7 @@ class _LocalTabState extends State<LocalTab> {
                 label: const Text('Add'),
               ),
               IconButton(
+                mouseCursor: SystemMouseCursors.click,
                 tooltip: 'Rescan',
                 icon: const Icon(Symbols.refresh),
                 onPressed: local.scanning ? null : () => local.rescan(),

@@ -20,9 +20,13 @@ class LocalStore extends ChangeNotifier {
   }
 
   Future<void> addFolder(String path) async {
-    final dir = Directory(path);
+    var p = path.trim();
+    if (p.startsWith('~')) {
+      p = (Platform.environment['HOME'] ?? '') + p.substring(1);
+    }
+    final dir = Directory(p);
     if (!await dir.exists()) throw StateError('Folder does not exist');
-    if (!folders.contains(path)) folders.add(path);
+    if (!folders.contains(p)) folders.add(p);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_kFolders, folders);
     await rescan();
