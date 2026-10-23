@@ -1,13 +1,32 @@
+import 'dart:ui';
+
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../player/player_controller.dart';
+import '../settings.dart';
 
 String fmtDuration(Duration d) {
   final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
   final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
   final h = d.inHours;
   return h > 0 ? '$h:$m:$s' : '$m:$s';
+}
+
+String fmtBitrate(dynamic v) {
+  if (v == null) return '';
+  final kbps = (v as num).toInt();
+  if (kbps <= 0) return '';
+  return '$kbps kbps';
+}
+
+String formatOf(Map<String, dynamic> song) =>
+    '${song['suffix'] ?? ''}'.toUpperCase();
+
+String codecOf(Map<String, dynamic> song) {
+  final ct = '${song['contentType'] ?? ''}';
+  if (ct.contains('/')) return ct.split('/').last.toUpperCase();
+  return formatOf(song);
 }
 
 class Cover extends StatelessWidget {
@@ -38,6 +57,28 @@ class Cover extends StatelessWidget {
   }
 }
 
+class FormatBadge extends StatelessWidget {
+  const FormatBadge({super.key, required this.song});
+
+  final Map<String, dynamic> song;
+
+  @override
+  Widget build(BuildContext context) {
+    final fmt = formatOf(song);
+    if (fmt.isEmpty) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(left: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.5)),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(fmt,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.bold)),
+    );
+  }
+}
+
 class SongRow extends StatelessWidget {
   const SongRow({super.key, required this.song, this.onTap, this.number});
 
@@ -55,17 +96,27 @@ class SongRow extends StatelessWidget {
         ? Duration(seconds: (song['duration'] as num).toInt())
         : null;
     return ListTile(
+      mouseCursor: SystemMouseCursors.click,
       selected: isCurrent,
       leading: api == null
           ? null
           : Cover(url: api.coverUrl(((song['coverArt'] ?? song['albumId'] ?? song['id'])).toString(), size: 100), size: 44),
-      title: Text('${song['title'] ?? '?'}', maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: Row(
+        children: [
+          Expanded(
+            child: Text('${song['title'] ?? '?'}',
+                maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+          FormatBadge(song: song),
+        ],
+      ),
       subtitle: Text('${song['artist'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (dur != null) Text(fmtDuration(dur), style: Theme.of(context).textTheme.bodySmall),
           IconButton(
+            tooltip: starred ? 'Unlike' : 'Like',
             icon: Icon(starred ? Symbols.favorite : Symbols.favorite_border,
                 color: starred ? Colors.pinkAccent : null),
             onPressed: api == null ? null : () => player.toggleStar(song),
@@ -88,6 +139,7 @@ class AlbumCard extends StatelessWidget {
     final api = context.read<PlayerController>().api!;
     final coverId = (album['coverArt'] ?? album['id']).toString();
     return InkWell(
+      mouseCursor: SystemMouseCursors.click,
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Column(
@@ -120,7 +172,9 @@ class SectionHeader extends StatelessWidget {
     return Row(
       children: [
         InkWell(
+          mouseCursor: SystemMouseCursors.click,
           onTap: onTitleTap,
+          borderRadius: BorderRadius.circular(6),
           child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         ),
         const SizedBox(width: 8),
@@ -141,7 +195,8 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-void showAddToPlaylist(BuildContext context, Map<String, dynamic> song) async {  final player = context.read<PlayerController>();
+void showAddToPlaylist(BuildContext context, Map<String, dynamic> song) async {
+  final player = context.read<PlayerController>();
   final api = player.api!;
   final playlists = await api.getPlaylists();
   if (!context.mounted) return;
@@ -167,7 +222,42 @@ void showAddToPlaylist(BuildContext context, Map<String, dynamic> song) async { 
   }
 }
 
-enum SongSort { none, title, artist, album, duration }
+// ---------- Song table v2 ----------
+
+class SongColumn {
+  const SongColumn(this.id, this.label, this.sortable);
+
+  final String id;
+  final String label;
+  final bool sortable;
+}
+
+const songColumns = [
+  SongColumn('index', '#', false),
+  SongColumn('cover', 'Cover', false),
+  SongColumn('title', 'Title', true),
+  SongColumn('artist', 'Artist', true),
+  SongColumn('album', 'Album', true),
+  SongColumn('year', 'Year', true),
+  SongColumn('genre', 'Genre', true),
+  SongColumn('format', 'Format', true),
+  SongColumn('codec', 'Codec', false),
+  SongColumn('bitrate', 'Bitrate', true),
+  SongColumn('duration', 'Duration', true),
+  SongColumn('liked', 'Fav', false),
+];
+
+dynamic _cellKey(Map<String, dynamic> s, String col) => switch (col) {
+      'title' => '${s['title'] ?? ''}',
+      'artist' => '${s['artist'] ?? ''}',
+      'album' => '${s['album'] ?? ''}',
+      'year' => (s['year'] ?? 0) as Object,
+      'genre' => '${s['genre'] ?? ''}',
+      'format' => formatOf(s),
+      'bitrate' => ((s['bitRate'] ?? 0) as num).toInt(),
+      'duration' => ((s['duration'] ?? 0) as num).toInt(),
+      _ => '',
+    };
 
 class SongTable extends StatefulWidget {
   const SongTable({
@@ -190,10 +280,7 @@ class SongTable extends StatefulWidget {
 class _SongTableState extends State<SongTable> {
   final filterCtl = TextEditingController();
   String filter = '';
-  SongSort sort = SongSort.none;
-  bool showCover = true;
-  bool showDuration = true;
-  bool showLiked = true;
+  int page = 0;
 
   @override
   void dispose() {
@@ -201,36 +288,43 @@ class _SongTableState extends State<SongTable> {
     super.dispose();
   }
 
-  List<Map<String, dynamic>> get visible {
+  List<Map<String, dynamic>> get filtered {
     var list = widget.songs.where((s) {
       if (filter.isEmpty) return true;
-      final hay = '${s['title'] ?? ''} ${s['artist'] ?? ''} ${s['album'] ?? ''}'.toLowerCase();
+      final hay = '${s['title'] ?? ''} ${s['artist'] ?? ''} ${s['album'] ?? ''} ${s['genre'] ?? ''}'.toLowerCase();
       return hay.contains(filter.toLowerCase());
     }).toList();
-    int cmpTitle(Map<String, dynamic> a, Map<String, dynamic> b) =>
-        '${a['title'] ?? ''}'.compareTo('${b['title'] ?? ''}');
-    switch (sort) {
-      case SongSort.title:
-        list.sort(cmpTitle);
-      case SongSort.artist:
-        list.sort((a, b) => '${a['artist'] ?? ''}'.compareTo('${b['artist'] ?? ''}'));
-      case SongSort.album:
-        list.sort((a, b) => '${a['album'] ?? ''}'.compareTo('${b['album'] ?? ''}'));
-      case SongSort.duration:
-        list.sort((a, b) => ((a['duration'] ?? 0) as num).compareTo((b['duration'] ?? 0) as num));
-      case SongSort.none:
-        break;
+    final cfg = context.read<SettingsStore>().table;
+    if (cfg.sortColumn != 'none') {
+      list.sort((a, b) {
+        final ka = _cellKey(a, cfg.sortColumn);
+        final kb = _cellKey(b, cfg.sortColumn);
+        final c = ka is num && kb is num ? ka.compareTo(kb) : '$ka'.compareTo('$kb');
+        return cfg.sortAsc ? c : -c;
+      });
     }
     return list;
   }
 
-  Duration get total => visible.fold(
+  Duration get total => filtered.fold(
       Duration.zero,
       (d, s) => d + Duration(seconds: ((s['duration'] ?? 0) as num).toInt()));
 
   @override
   Widget build(BuildContext context) {
-    final rows = visible;
+    final cfg = context.watch<SettingsStore>().table;
+    final rows = filtered;
+    final pageSize = cfg.pageSize;
+    final pageCount = rows.isEmpty ? 1 : ((rows.length - 1) ~/ pageSize) + 1;
+    final cur = page.clamp(0, pageCount - 1);
+    final visible = cfg.pagination == 'paged'
+        ? rows.sublist(cur * pageSize, (cur * pageSize + pageSize).clamp(0, rows.length))
+        : rows;
+    final density = switch (cfg.density) {
+      'compact' => 36.0,
+      'large' => 64.0,
+      _ => 48.0,
+    };
     return Column(
       children: [
         Padding(
@@ -246,44 +340,33 @@ class _SongTableState extends State<SongTable> {
                     suffixIcon: filter.isEmpty
                         ? null
                         : IconButton(
+                            tooltip: 'Clear',
                             icon: const Icon(Symbols.close),
                             onPressed: () => setState(() {
                               filterCtl.clear();
                               filter = '';
+                              page = 0;
                             }),
                           ),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(20)),
                     contentPadding: const EdgeInsets.symmetric(vertical: 8),
                   ),
-                  onChanged: (v) => setState(() => filter = v),
+                  onChanged: (v) => setState(() {
+                    filter = v;
+                    page = 0;
+                  }),
                 ),
               ),
-              PopupMenuButton<SongSort>(
-                tooltip: 'Sort',
-                icon: const Icon(Symbols.sort),
-                initialValue: sort,
-                onSelected: (v) => setState(() => sort = v),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: SongSort.none, child: Text('Unsorted')),
-                  PopupMenuItem(value: SongSort.title, child: Text('Title')),
-                  PopupMenuItem(value: SongSort.artist, child: Text('Artist')),
-                  PopupMenuItem(value: SongSort.album, child: Text('Album')),
-                  PopupMenuItem(value: SongSort.duration, child: Text('Duration')),
-                ],
-              ),
-              PopupMenuButton<String>(
-                tooltip: 'Columns',
-                icon: const Icon(Symbols.view_column),
-                onSelected: (v) => setState(() {
-                  if (v == 'cover') showCover = !showCover;
-                  if (v == 'duration') showDuration = !showDuration;
-                  if (v == 'liked') showLiked = !showLiked;
-                }),
-                itemBuilder: (_) => [
-                  CheckedPopupMenuItem(value: 'cover', checked: showCover, child: const Text('Cover')),
-                  CheckedPopupMenuItem(value: 'duration', checked: showDuration, child: const Text('Duration')),
-                  CheckedPopupMenuItem(value: 'liked', checked: showLiked, child: const Text('Liked')),
-                ],
+              IconButton(
+                tooltip: 'Configure table',
+                icon: const Icon(Symbols.tune),
+                onPressed: () async {
+                  await showDialog(
+                    context: context,
+                    builder: (_) => const TableConfigureDialog(),
+                  );
+                  if (mounted) setState(() => page = 0);
+                },
               ),
             ],
           ),
@@ -299,104 +382,659 @@ class _SongTableState extends State<SongTable> {
           ),
         ),
         const Divider(height: 1),
+        if (cfg.showHeader && cfg.display == 'table') _headerRow(context, cfg),
         Expanded(
-          child: ListView.builder(
-            itemCount: rows.length,
-            itemBuilder: (_, i) {
-              final row = _SongTableRow(
-                song: rows[i],
-                number: widget.showNumbers ? i + 1 : null,
-                showCover: showCover,
-                showDuration: showDuration,
-                showLiked: showLiked,
-                onTap: () => widget.onPlay(rows, i),
-              );
-              if (widget.onRemove == null) return row;
-              return Dismissible(
-                key: ValueKey('${rows[i]['id']}_$i'),
-                direction: DismissDirection.endToStart,
-                background: Container(
-                  color: Colors.red,
-                  alignment: Alignment.centerRight,
-                  padding: const EdgeInsets.only(right: 16),
-                  child: const Icon(Symbols.delete, color: Colors.white),
+          child: cfg.display == 'grid'
+              ? _gridBody(context, cfg, visible, density)
+              : _tableBody(context, cfg, rows, visible, density),
+        ),
+        if (cfg.pagination == 'paged' && pageCount > 1)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  tooltip: 'Previous page',
+                  icon: const Icon(Symbols.chevron_left),
+                  onPressed: cur > 0 ? () => setState(() => page = cur - 1) : null,
                 ),
-                onDismissed: (_) => widget.onRemove!(rows[i]),
-                child: row,
+                Text('Page ${cur + 1} of $pageCount'),
+                IconButton(
+                  tooltip: 'Next page',
+                  icon: const Icon(Symbols.chevron_right),
+                  onPressed:
+                      cur < pageCount - 1 ? () => setState(() => page = cur + 1) : null,
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _headerRow(BuildContext context, TableConfig cfg) {
+    Widget cell(String id, String label) {
+      final col = songColumns.firstWhere((c) => c.id == id);
+      final active = cfg.sortColumn == id;
+      final inner = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label, style: Theme.of(context).textTheme.labelSmall),
+          if (active) Icon(cfg.sortAsc ? Symbols.arrow_upward : Symbols.arrow_downward, size: 14),
+        ],
+      );
+      if (!col.sortable) {
+        return Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: inner);
+      }
+      return InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        borderRadius: BorderRadius.circular(4),
+        onTap: () {
+          final store = context.read<SettingsStore>();
+          if (store.table.sortColumn == id) {
+            store.table.sortAsc = !store.table.sortAsc;
+          } else {
+            store.table.sortColumn = id;
+            store.table.sortAsc = true;
+          }
+          store.saveTable();
+        },
+        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6), child: inner),
+      );
+    }
+
+    return Container(
+      decoration: cfg.columnBorders
+          ? BoxDecoration(
+              border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)))
+          : null,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      child: Row(
+        children: [
+          for (final id in cfg.columns)
+            if (id == 'title')
+              Expanded(child: cell(id, songColumns.firstWhere((c) => c.id == id).label))
+            else
+              cell(id, songColumns.firstWhere((c) => c.id == id).label),
+        ],
+      ),
+    );
+  }
+
+  Widget _tableBody(BuildContext context, TableConfig cfg, List<Map<String, dynamic>> rows,
+      List<Map<String, dynamic>> visible, double density) {
+    final cols = cfg.columns;
+    String? lastAlbum;
+    return Center(
+      child: ConstrainedBox(
+        constraints: cfg.autoFit ? const BoxConstraints(maxWidth: double.infinity) : const BoxConstraints(maxWidth: 980),
+        child: Container(
+          decoration: cfg.columnBorders
+              ? BoxDecoration(border: Border.all(color: Theme.of(context).dividerColor))
+              : null,
+          child: ListView.builder(
+            itemCount: visible.length,
+            itemBuilder: (_, vi) {
+              final s = visible[vi];
+              final gi = rows.indexOf(s);
+              Widget? groupHeader;
+              if (cfg.groupByAlbum) {
+                final album = '${s['album'] ?? 'Unknown album'}';
+                if (album != lastAlbum) {
+                  lastAlbum = album;
+                  groupHeader = Container(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    alignment: Alignment.centerLeft,
+                    child: Text(album, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  );
+                }
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (groupHeader != null) groupHeader,
+                  _dataRow(context, cfg, s, gi, visible, density, cols),
+                ],
               );
             },
           ),
         ),
-      ],
+      ),
+    );
+  }
+
+  Widget _dataRow(BuildContext context, TableConfig cfg, Map<String, dynamic> s, int gi,
+      List<Map<String, dynamic>> visible, double density, List<String> cols) {
+    final player = context.watch<PlayerController>();
+    final api = player.api;
+    final isCurrent = player.currentSong?['id'] == s['id'];
+    final starred = s['starred'] != null;
+    final dur = (s['duration'] is num)
+        ? Duration(seconds: (s['duration'] as num).toInt())
+        : null;
+
+    Widget cell(String id) {
+      switch (id) {
+        case 'index':
+          return SizedBox(
+              width: 36,
+              child: Text(widget.showNumbers ? '${gi + 1}' : '•',
+                  style: Theme.of(context).textTheme.bodySmall));
+        case 'cover':
+          return api == null
+              ? const SizedBox(width: 40)
+              : Cover(
+                  url: api.coverUrl(
+                      ((s['coverArt'] ?? s['albumId'] ?? s['id'])).toString(),
+                      size: 100),
+                  size: density - 8,
+                  radius: 6);
+        case 'title':
+          return Expanded(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text('${s['title'] ?? '?'}',
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                ),
+                FormatBadge(song: s),
+              ],
+            ),
+          );
+        case 'artist':
+          return Expanded(
+              child: Text('${s['artist'] ?? ''}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis));
+        case 'album':
+          return Expanded(
+              child: Text('${s['album'] ?? ''}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall));
+        case 'year':
+          return SizedBox(
+              width: 52,
+              child: Text('${s['year'] ?? ''}',
+                  style: Theme.of(context).textTheme.bodySmall));
+        case 'genre':
+          return Expanded(
+              child: Text('${s['genre'] ?? ''}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall));
+        case 'format':
+          return FormatBadge(song: s);
+        case 'codec':
+          return SizedBox(
+              width: 64,
+              child: Text(codecOf(s), style: Theme.of(context).textTheme.bodySmall));
+        case 'bitrate':
+          return SizedBox(
+              width: 76,
+              child: Text(fmtBitrate(s['bitRate']),
+                  style: Theme.of(context).textTheme.bodySmall));
+        case 'duration':
+          return SizedBox(
+              width: 52,
+              child: Text(dur != null ? fmtDuration(dur) : '',
+                  style: Theme.of(context).textTheme.bodySmall));
+        case 'liked':
+          return IconButton(
+            tooltip: starred ? 'Unlike' : 'Like',
+            icon: Icon(starred ? Symbols.favorite : Symbols.favorite_border,
+                color: starred ? Colors.pinkAccent : null),
+            onPressed: api == null ? null : () => player.toggleStar(s),
+          );
+        default:
+          return const SizedBox.shrink();
+      }
+    }
+
+    final row = InkWell(
+      mouseCursor: SystemMouseCursors.click,
+      hoverColor: cfg.hoverHighlight ? null : Colors.transparent,
+      onTap: () => widget.onPlay(visible, visible.indexOf(s)),
+      child: Container(
+        decoration: BoxDecoration(
+          color: cfg.alternateRows && gi.isOdd
+              ? Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35)
+              : (isCurrent
+                  ? Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.35)
+                  : null),
+          border: cfg.rowBorders
+              ? Border(bottom: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: 0.4)))
+              : null,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: Row(
+          children: [
+            for (var i = 0; i < cols.length; i++) ...[
+              cell(cols[i]),
+              if (i < cols.length - 1) const SizedBox(width: 8),
+            ],
+            PopupMenuButton<String>(
+              tooltip: 'More',
+              icon: const Icon(Symbols.more_vert, size: 20),
+              onSelected: (v) {
+                if (v == 'add') showAddToPlaylist(context, s);
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'add', child: Text('Add to playlist')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    if (widget.onRemove == null) return row;
+    return Dismissible(
+      key: ValueKey('${s['id']}_$gi'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        color: Colors.red,
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 16),
+        child: const Icon(Symbols.delete, color: Colors.white),
+      ),
+      onDismissed: (_) => widget.onRemove!(s),
+      child: row,
+    );
+  }
+
+  Widget _gridBody(BuildContext context, TableConfig cfg, List<Map<String, dynamic>> visible, double density) {
+    final player = context.watch<PlayerController>();
+    final api = player.api;
+    return GridView.builder(
+      padding: const EdgeInsets.all(12),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 180, childAspectRatio: 0.8, crossAxisSpacing: 12, mainAxisSpacing: 12),
+      itemCount: visible.length,
+      itemBuilder: (_, i) {
+        final s = visible[i];
+        final coverId = ((s['coverArt'] ?? s['albumId'] ?? s['id'])).toString();
+        return InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => widget.onPlay(visible, i),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: api == null
+                    ? const SizedBox.shrink()
+                    : Cover(url: api.coverUrl(coverId), size: double.infinity, radius: 12),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('${s['title'] ?? '?'}',
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                  FormatBadge(song: s),
+                ],
+              ),
+              Text('${s['artist'] ?? ''}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        );
+      },
     );
   }
 }
 
-class _SongTableRow extends StatelessWidget {
-  const _SongTableRow({
-    required this.song,
-    this.number,
-    required this.showCover,
-    required this.showDuration,
-    required this.showLiked,
-    this.onTap,
-  });
+// ---------- Configure dialog ----------
 
-  final Map<String, dynamic> song;
-  final int? number;
-  final bool showCover;
-  final bool showDuration;
-  final bool showLiked;
-  final VoidCallback? onTap;
+class TableConfigureDialog extends StatefulWidget {
+  const TableConfigureDialog({super.key});
+
+  @override
+  State<TableConfigureDialog> createState() => _TableConfigureDialogState();
+}
+
+class _TableConfigureDialogState extends State<TableConfigureDialog> {
+  late TableConfig draft;
+
+  @override
+  void initState() {
+    super.initState();
+    final t = context.read<SettingsStore>().table;
+    draft = TableConfig.fromJson(t.toJson());
+  }
+
+  void _touch() => setState(() {});
 
   @override
   Widget build(BuildContext context) {
-    final player = context.watch<PlayerController>();
-    final api = player.api;
-    final isCurrent = player.currentSong?['id'] == song['id'];
-    final starred = song['starred'] != null;
-    final dur = (song['duration'] is num)
-        ? Duration(seconds: (song['duration'] as num).toInt())
-        : null;
-    return ListTile(
-      selected: isCurrent,
-      leading: showCover && api != null
-          ? Cover(
-              url: api.coverUrl(
-                  ((song['coverArt'] ?? song['albumId'] ?? song['id'])).toString(),
-                  size: 100),
-              size: 44)
-          : (number != null
-              ? Text('$number', style: Theme.of(context).textTheme.bodySmall)
-              : null),
-      title: Text('${song['title'] ?? '?'}', maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text('${song['artist'] ?? ''} · ${song['album'] ?? ''}',
-          maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
+    final store = context.read<SettingsStore>();
+    final glass = store.glass;
+    final blur = store.glassBlur;
+    final opacity = store.glassOpacity;
+    Widget toggleRow(String label, bool value, void Function(bool) set) => Row(
+          children: [
+            Expanded(child: Text(label)),
+            Switch(value: value, onChanged: (v) {
+              set(v);
+              _touch();
+            }),
+          ],
+        );
+    final dialog = AlertDialog(
+      backgroundColor: glass
+          ? Theme.of(context).colorScheme.surface.withValues(alpha: opacity)
+          : null,
+      title: Row(
         children: [
-          if (showDuration && dur != null)
-            Text(fmtDuration(dur), style: Theme.of(context).textTheme.bodySmall),
-          if (showLiked)
-            IconButton(
-              tooltip: starred ? 'Unlike' : 'Like',
-              icon: Icon(starred ? Symbols.favorite : Symbols.favorite_border,
-                  color: starred ? Colors.pinkAccent : null),
-              onPressed: api == null ? null : () => player.toggleStar(song),
-            ),
-          PopupMenuButton<String>(
-            tooltip: 'More',
-            icon: const Icon(Symbols.more_vert),
-            onSelected: (v) {
-              if (v == 'add' && onTap != null) showAddToPlaylist(context, song);
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'add', child: Text('Add to playlist')),
-            ],
+          const Expanded(child: Text('Configure')),
+          IconButton(
+            tooltip: 'Close',
+            icon: const Icon(Symbols.close),
+            onPressed: () => Navigator.pop(context),
           ),
         ],
       ),
-      onTap: onTap,
+      content: SizedBox(
+        width: 640,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _rowLabel('Display type'),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'table', icon: Icon(Symbols.table_view), label: Text('Table')),
+                  ButtonSegment(value: 'grid', icon: Icon(Symbols.grid_view), label: Text('Grid')),
+                ],
+                selected: {draft.display},
+                onSelectionChanged: (v) => setState(() => draft.display = v.first),
+              ),
+              const SizedBox(height: 8),
+              _rowLabel('Pagination'),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'infinite', label: Text('Infinite')),
+                  ButtonSegment(value: 'paged', label: Text('Paginated')),
+                ],
+                selected: {draft.pagination},
+                onSelectionChanged: (v) => setState(() => draft.pagination = v.first),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Text('Items per page'),
+                  const SizedBox(width: 8),
+                  Chip(label: Text('${draft.pageSize}')),
+                  Expanded(
+                    child: Slider(
+                      min: 10,
+                      max: 200,
+                      divisions: 19,
+                      value: draft.pageSize.toDouble(),
+                      onChanged: (v) => setState(() => draft.pageSize = v.toInt()),
+                    ),
+                  ),
+                ],
+              ),
+              _rowLabel('Size'),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'compact', label: Text('Compact')),
+                  ButtonSegment(value: 'default', label: Text('Default')),
+                  ButtonSegment(value: 'large', label: Text('Large')),
+                ],
+                selected: {draft.density},
+                onSelectionChanged: (v) => setState(() => draft.density = v.first),
+              ),
+              const SizedBox(height: 8),
+              toggleRow('Show header', draft.showHeader, (v) => draft.showHeader = v),
+              toggleRow('Row hover highlight', draft.hoverHighlight, (v) => draft.hoverHighlight = v),
+              toggleRow('Alternate row colors', draft.alternateRows, (v) => draft.alternateRows = v),
+              toggleRow('Row borders', draft.rowBorders, (v) => draft.rowBorders = v),
+              toggleRow('Column borders', draft.columnBorders, (v) => draft.columnBorders = v),
+              toggleRow('Auto fit columns', draft.autoFit, (v) => draft.autoFit = v),
+              Row(
+                children: [
+                  const Expanded(
+                      child: Text('Album Group configuration',
+                          style: TextStyle(fontWeight: FontWeight.bold))),
+                  FilledButton(
+                    onPressed: () async {
+                      var group = draft.groupByAlbum;
+                      await showDialog(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Album groups'),
+                          content: StatefulBuilder(
+                            builder: (ctx, setLocal) => SwitchListTile(
+                              title: const Text('Group rows by album'),
+                              value: group,
+                              onChanged: (v) => setLocal(() => group = v),
+                            ),
+                          ),
+                          actions: [
+                            TextButton(
+                                onPressed: () => Navigator.pop(ctx),
+                                child: const Text('Done')),
+                          ],
+                        ),
+                      );
+                      setState(() => draft.groupByAlbum = group);
+                    },
+                    child: const Text('Edit'),
+                  ),
+                ],
+              ),
+              const Divider(),
+              Row(
+                children: [
+                  const Text('Table columns', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const Spacer(),
+                  SizedBox(
+                    width: 160,
+                    child: TextField(
+                      decoration: const InputDecoration(
+                          hintText: 'Search', isDense: true, contentPadding: EdgeInsets.all(8)),
+                      onChanged: (_) {},
+                    ),
+                  ),
+                ],
+              ),
+              for (var i = 0; i < draft.columns.length; i++)
+                Builder(builder: (_) {
+                  final id = draft.columns[i];
+                  final def = songColumns.firstWhere((c) => c.id == id,
+                      orElse: () => SongColumn(id, id, false));
+                  return Row(
+                    children: [
+                      const Icon(Symbols.drag_handle, size: 18),
+                      Checkbox(
+                        value: true,
+                        onChanged: (_) {
+                          if (draft.columns.length > 1) {
+                            setState(() => draft.columns.removeAt(i));
+                          }
+                        },
+                      ),
+                      Expanded(child: Text(def.label)),
+                      IconButton(
+                        tooltip: 'Move up',
+                        icon: const Icon(Symbols.arrow_upward, size: 18),
+                        onPressed: i > 0
+                            ? () => setState(() {
+                                  final v = draft.columns.removeAt(i);
+                                  draft.columns.insert(i - 1, v);
+                                })
+                            : null,
+                      ),
+                      IconButton(
+                        tooltip: 'Move down',
+                        icon: const Icon(Symbols.arrow_downward, size: 18),
+                        onPressed: i < draft.columns.length - 1
+                            ? () => setState(() {
+                                  final v = draft.columns.removeAt(i);
+                                  draft.columns.insert(i + 1, v);
+                                })
+                            : null,
+                      ),
+                    ],
+                  );
+                }),
+              const Divider(),
+              const Text('Hidden columns', style: TextStyle(fontWeight: FontWeight.bold)),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final c in songColumns.where((c) => !draft.columns.contains(c.id)))
+                    ActionChip(
+                      label: Text(c.label),
+                      onPressed: () => setState(() => draft.columns.add(c.id)),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: () async {
+            store.table = draft;
+            await store.saveTable();
+            if (context.mounted) Navigator.pop(context);
+          },
+          child: const Text('Apply'),
+        ),
+      ],
+    );
+    if (!glass) return dialog;
+    return BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+      child: dialog,
     );
   }
+
+  Widget _rowLabel(String t) => Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Text(t, style: const TextStyle(fontWeight: FontWeight.w600)),
+      );
+}
+
+// ---------- Progress painters ----------
+
+class ProgressWave extends StatelessWidget {
+  const ProgressWave({super.key, required this.progress, required this.color});
+
+  final double progress;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _WavePainter(progress: progress.clamp(0.0, 1.0), color: color),
+      size: const Size(double.infinity, 28),
+    );
+  }
+}
+
+class _WavePainter extends CustomPainter {
+  _WavePainter({required this.progress, required this.color});
+
+  final double progress;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bg = Paint()
+      ..color = color.withValues(alpha: 0.25)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5;
+    final fg = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.round;
+    final midY = size.height / 2;
+    Path full = Path();
+    for (var x = 0.0; x <= size.width; x += 2) {
+      final y = midY + (size.height / 2 - 2) * 0.7 * (0.6 * _sin(x * 0.05) + 0.4 * _sin(x * 0.13));
+      if (x == 0) {
+        full.moveTo(x, y);
+      } else {
+        full.lineTo(x, y);
+      }
+    }
+    canvas.drawPath(full, bg);
+    canvas.save();
+    canvas.clipRect(Rect.fromLTWH(0, 0, size.width * progress, size.height));
+    canvas.drawPath(full, fg);
+    canvas.restore();
+  }
+
+  double _sin(double x) {
+    final y = x % (2 * 3.14159265);
+    final y2 = y * y;
+    return y - y2 * y / 6 + y2 * y2 * y / 120;
+  }
+
+  @override
+  bool shouldRepaint(covariant _WavePainter old) =>
+      old.progress != progress || old.color != color;
+}
+
+class ProgressWaveform extends StatelessWidget {
+  const ProgressWaveform({super.key, required this.progress, required this.color, required this.seed});
+
+  final double progress;
+  final Color color;
+  final String seed;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _WaveformPainter(
+          progress: progress.clamp(0.0, 1.0), color: color, seed: seed.hashCode),
+      size: const Size(double.infinity, 28),
+    );
+  }
+}
+
+class _WaveformPainter extends CustomPainter {
+  _WaveformPainter({required this.progress, required this.color, required this.seed});
+
+  final double progress;
+  final Color color;
+  final int seed;
+
+  double _pseudo(int i) {
+    var x = (seed ^ (i * 2654435761)) & 0x7fffffff;
+    x = (x * 1103515245 + 12345) & 0x7fffffff;
+    return (x % 1000) / 1000;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const bars = 48;
+    final gap = 2.0;
+    final bw = (size.width - gap * (bars - 1)) / bars;
+    for (var i = 0; i < bars; i++) {
+      final h = 4 + _pseudo(i) * (size.height - 4);
+      final x = i * (bw + gap);
+      final played = (i + 0.5) / bars <= progress;
+      canvas.drawRRect(
+        RRect.fromLTRBR(x, (size.height - h) / 2, x + bw, (size.height + h) / 2,
+            const Radius.circular(1.5)),
+        Paint()..color = played ? color : color.withValues(alpha: 0.25),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WaveformPainter old) =>
+      old.progress != progress || old.color != color || old.seed != seed;
 }

@@ -2,6 +2,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../player/player_controller.dart';
+import '../offline.dart';
 import 'widgets.dart';
 
 class AlbumPage extends StatefulWidget {
@@ -56,10 +57,34 @@ class _AlbumPageState extends State<AlbumPage> {
                               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                           Text('${widget.album['artist'] ?? ''}'),
                           const SizedBox(height: 8),
-                          FilledButton.icon(
-                            onPressed: songs.isEmpty ? null : () => player.playSongs(songs),
-                            icon: const Icon(Symbols.play_arrow),
-                            label: const Text('Play all'),
+                          Row(
+                            children: [
+                              FilledButton.icon(
+                                onPressed: songs.isEmpty ? null : () => player.playSongs(songs),
+                                icon: const Icon(Symbols.play_arrow),
+                                label: const Text('Play all'),
+                              ),
+                              const SizedBox(width: 8),
+                              OutlinedButton.icon(
+                                onPressed: songs.isEmpty
+                                    ? null
+                                    : () async {
+                                        final off = context.read<OfflineStore>();
+                                        var n = 0;
+                                        for (final s in songs) {
+                                          if (await off.downloadTrack(api, s)) n++;
+                                        }
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                  content: Text(
+                                                      'Downloaded $n of ${songs.length} tracks')));
+                                        }
+                                      },
+                                icon: const Icon(Symbols.download),
+                                label: const Text('Download'),
+                              ),
+                            ],
                           ),
                         ],
                       ),

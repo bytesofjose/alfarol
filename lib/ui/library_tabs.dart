@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../player/player_controller.dart';
+import '../settings.dart';
+import '../offline.dart';
 import 'widgets.dart';
 import 'album_page.dart';
 
@@ -23,6 +25,19 @@ class _SongsTabState extends State<SongsTab> {
   @override
   Widget build(BuildContext context) {
     final player = context.watch<PlayerController>();
+    final offlineMode = context.watch<SettingsStore>().offlineMode;
+    if (offlineMode) {
+      final offline = context.watch<OfflineStore>();
+      final songs = offline.localSongs();
+      if (songs.isEmpty) {
+        return const Center(child: Text('No downloads yet — open an album and tap Download'));
+      }
+      return SongTable(
+        songs: songs,
+        showNumbers: true,
+        onPlay: (visible, start) => player.playSongs(visible, start: start),
+      );
+    }
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _future,
       builder: (context, snap) {
@@ -119,6 +134,7 @@ class _ArtistsTabState extends State<ArtistsTab> {
           itemBuilder: (_, i) {
             final a = artists[i];
             return ListTile(
+              mouseCursor: SystemMouseCursors.click,
               leading: CircleAvatar(child: Text('${a['name'] ?? '?'}'.characters.firstOrNull ?? '?')),
               title: Text('${a['name'] ?? '?'}'),
               subtitle: Text('${a['albumCount'] ?? 0} albums'),
