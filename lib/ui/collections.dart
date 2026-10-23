@@ -145,57 +145,30 @@ class _PlaylistPageState extends State<PlaylistPage> {
           }
           if (snap.hasError) return Center(child: Text('Failed: ${snap.error}'));
           final songs = ((snap.data?['entry'] as List?) ?? []).cast<Map<String, dynamic>>();
+          final total = songs.fold(Duration.zero,
+              (d, s) => d + Duration(seconds: ((s['duration'] ?? 0) as num).toInt()));
           return Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Cover(url: api.coverUrl(coverId, size: 400), size: 120, radius: 12),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('${widget.playlist['name'] ?? ''}',
-                              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              FilledButton.icon(
-                                onPressed: songs.isEmpty ? null : () => player.playSongs(songs),
-                                icon: const Icon(Symbols.play_arrow),
-                                label: const Text('Play all'),
-                              ),
-                              const SizedBox(width: 8),
-                              OutlinedButton.icon(
-                                onPressed: songs.isEmpty
-                                    ? null
-                                    : () async {
-                                        final off = context.read<OfflineStore>();
-                                        var n = 0;
-                                        for (final s in songs) {
-                                          if (await off.downloadTrack(api, s)) n++;
-                                        }
-                                        if (context.mounted) {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(
-                                                  content: Text(
-                                                      'Downloaded $n of ${songs.length} tracks')));
-                                        }
-                                      },
-                                icon: const Icon(Symbols.download),
-                                label: const Text('Download'),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+              CollectionBanner(
+                title: '${widget.playlist['name'] ?? 'Playlist'}',
+                stats: '${songs.length} tracks · ${fmtDuration(total)}',
+                coverUrl: api.coverUrl(coverId, size: 400),
+                onPlayAll: songs.isEmpty ? null : () => player.playSongs(songs),
+                onDownloadAll: songs.isEmpty
+                    ? null
+                    : () async {
+                        final off = context.read<OfflineStore>();
+                        var n = 0;
+                        for (final s in songs) {
+                          if (await off.downloadTrack(api, s)) n++;
+                        }
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                              content:
+                                  Text('Downloaded $n of ${songs.length} tracks')));
+                        }
+                      },
               ),
-              const Divider(height: 1),
               Expanded(
                 child: SongTable(
                   songs: songs,

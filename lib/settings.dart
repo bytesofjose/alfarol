@@ -36,8 +36,19 @@ class TableConfig {
     List<String>? columns,
     this.sortColumn = 'none',
     this.sortAsc = true,
+    Map<String, double>? widths,
   }) : columns = columns ??
-            const ['index', 'cover', 'title', 'artist', 'album', 'year', 'format', 'bitrate', 'duration', 'liked'];
+            const ['index', 'cover', 'title', 'artist', 'album', 'year', 'format', 'bitrate', 'duration', 'liked'],
+       widths = widths ?? {
+          'index': 36,
+          'cover': 48,
+          'year': 52,
+          'format': 64,
+          'codec': 70,
+          'bitrate': 76,
+          'duration': 52,
+          'liked': 48,
+        };
 
   String display;
   String pagination;
@@ -53,6 +64,7 @@ class TableConfig {
   List<String> columns;
   String sortColumn;
   bool sortAsc;
+  Map<String, double> widths;
 
   Map<String, dynamic> toJson() => {
         'display': display,
@@ -67,9 +79,10 @@ class TableConfig {
         'autoFit': autoFit,
         'groupByAlbum': groupByAlbum,
         'columns': columns,
-        'sortColumn': sortColumn,
-        'sortAsc': sortAsc,
-      };
+    'sortColumn': sortColumn,
+    'sortAsc': sortAsc,
+    'widths': widths,
+  };
 
   static TableConfig fromJson(Map<String, dynamic> j) => TableConfig(
         display: '${j['display'] ?? 'table'}',
@@ -88,6 +101,8 @@ class TableConfig {
             .toList(),
         sortColumn: '${j['sortColumn'] ?? 'none'}',
         sortAsc: j['sortAsc'] ?? true,
+        widths: ((j['widths'] as Map?) ?? {}).map(
+            (k, v) => MapEntry('$k', ((v as num?) ?? 48).toDouble())),
       );
 }
 

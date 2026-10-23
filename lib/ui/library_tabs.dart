@@ -32,10 +32,22 @@ class _SongsTabState extends State<SongsTab> {
       if (songs.isEmpty) {
         return const Center(child: Text('No downloads yet — open an album and tap Download'));
       }
-      return SongTable(
-        songs: songs,
-        showNumbers: true,
-        onPlay: (visible, start) => player.playSongs(visible, start: start),
+      return Column(
+        children: [
+          CollectionBanner(
+            title: 'Songs',
+            stats:
+                '${songs.length} downloaded track${songs.length == 1 ? '' : 's'} · ${fmtDuration(songs.fold(Duration.zero, (d, s) => d + Duration(seconds: ((s['duration'] ?? 0) as num).toInt())))}',
+            onPlayAll: () => player.playSongs(songs),
+          ),
+          Expanded(
+            child: SongTable(
+              songs: songs,
+              showNumbers: true,
+              onPlay: (visible, start) => player.playSongs(visible, start: start),
+            ),
+          ),
+        ],
       );
     }
     return FutureBuilder<List<Map<String, dynamic>>>(
@@ -46,10 +58,38 @@ class _SongsTabState extends State<SongsTab> {
         }
         if (snap.hasError) return Center(child: Text('Failed: ${snap.error}'));
         final songs = snap.data ?? [];
-        return SongTable(
-          songs: songs,
-          showNumbers: true,
-          onPlay: (visible, start) => player.playSongs(visible, start: start),
+        final total = songs.fold(
+            Duration.zero, (d, s) => d + Duration(seconds: ((s['duration'] ?? 0) as num).toInt()));
+        return Column(
+          children: [
+            CollectionBanner(
+              title: 'Songs',
+              stats: '${songs.length} tracks · ${fmtDuration(total)}',
+              onPlayAll: songs.isEmpty ? null : () => player.playSongs(songs),
+              onDownloadAll: songs.isEmpty
+                  ? null
+                  : () async {
+                      final off = context.read<OfflineStore>();
+                      final api = player.api!;
+                      var n = 0;
+                      for (final s in songs) {
+                        if (await off.downloadTrack(api, s)) n++;
+                      }
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content:
+                                Text('Downloaded $n of ${songs.length} tracks')));
+                      }
+                    },
+            ),
+            Expanded(
+              child: SongTable(
+                songs: songs,
+                showNumbers: true,
+                onPlay: (visible, start) => player.playSongs(visible, start: start),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -181,11 +221,36 @@ class _FavoritesTabState extends State<FavoritesTab> {
         if (snap.hasError) return Center(child: Text('Failed: ${snap.error}'));
         final songs = snap.data?['songs'] ?? [];
         if (songs.isEmpty) return const Center(child: Text('No favorites yet — tap a heart'));
+        final total = songs.fold(
+            Duration.zero, (d, s) => d + Duration(seconds: ((s['duration'] ?? 0) as num).toInt()));
         return RefreshIndicator(
           onRefresh: () async => _load(),
-          child: SongTable(
-            songs: songs,
-            onPlay: (visible, start) => player.playSongs(visible, start: start),
+          child: Column(
+            children: [
+              CollectionBanner(
+                title: 'Favorites',
+                stats: '${songs.length} liked track${songs.length == 1 ? '' : 's'} · ${fmtDuration(total)}',
+                onPlayAll: () => player.playSongs(songs),
+                onDownloadAll: () async {
+                  final off = context.read<OfflineStore>();
+                  final api = player.api!;
+                  var n = 0;
+                  for (final s in songs) {
+                    if (await off.downloadTrack(api, s)) n++;
+                  }
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text('Downloaded $n of ${songs.length} tracks')));
+                  }
+                },
+              ),
+              Expanded(
+                child: SongTable(
+                  songs: songs,
+                  onPlay: (visible, start) => player.playSongs(visible, start: start),
+                ),
+              ),
+            ],
           ),
         );
       },
