@@ -5,6 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../player/player_controller.dart';
 import '../settings.dart';
+import 'now_playing.dart';
+
+void openCinema(BuildContext context) {
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NowPlayingPage()));
+}
 
 String fmtDuration(Duration d) {
   final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
@@ -100,7 +105,16 @@ class SongRow extends StatelessWidget {
       selected: isCurrent,
       leading: api == null
           ? null
-          : Cover(url: api.coverUrl(((song['coverArt'] ?? song['albumId'] ?? song['id'])).toString(), size: 100), size: 44),
+          : InkWell(
+              mouseCursor: SystemMouseCursors.click,
+              borderRadius: BorderRadius.circular(6),
+              onTap: () => openCinema(context),
+              child: Cover(
+                  url: api.coverUrl(
+                      ((song['coverArt'] ?? song['albumId'] ?? song['id'])).toString(),
+                      size: 100),
+                  size: 44),
+            ),
       title: Row(
         children: [
           Expanded(
@@ -597,6 +611,8 @@ class _SongTableState extends State<SongTable> {
     final dur = (s['duration'] is num)
         ? Duration(seconds: (s['duration'] as num).toInt())
         : null;
+    final coverSize =
+        cfg.thumb == 'tiny' ? 28.0 : (density - 8).clamp(28.0, 64.0);
 
     Widget content(String id) {
       switch (id) {
@@ -604,14 +620,20 @@ class _SongTableState extends State<SongTable> {
           return Text(widget.showNumbers ? '${gi + 1}' : '•',
               style: Theme.of(context).textTheme.bodySmall);
         case 'cover':
-          return api == null
+          final coverWidget = api == null
               ? const SizedBox.shrink()
               : Cover(
                   url: api.coverUrl(
                       ((s['coverArt'] ?? s['albumId'] ?? s['id'])).toString(),
                       size: 100),
-                  size: density - 8,
+                  size: coverSize,
                   radius: 6);
+          return InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            borderRadius: BorderRadius.circular(6),
+            onTap: () => openCinema(context),
+            child: coverWidget,
+          );
         case 'title':
           return Row(
             children: [
@@ -715,8 +737,11 @@ class _SongTableState extends State<SongTable> {
     final api = player.api;
     return GridView.builder(
       padding: const EdgeInsets.all(12),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 180, childAspectRatio: 0.8, crossAxisSpacing: 12, mainAxisSpacing: 12),
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: cfg.thumb == 'tiny' ? 110 : 180,
+          childAspectRatio: 0.8,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12),
       itemCount: visible.length,
       itemBuilder: (_, i) {
         final s = visible[i];
@@ -731,7 +756,15 @@ class _SongTableState extends State<SongTable> {
               Expanded(
                 child: api == null
                     ? const SizedBox.shrink()
-                    : Cover(url: api.coverUrl(coverId), size: double.infinity, radius: 12),
+                    : InkWell(
+                        mouseCursor: SystemMouseCursors.click,
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => openCinema(context),
+                        child: Cover(
+                            url: api.coverUrl(coverId),
+                            size: double.infinity,
+                            radius: 12),
+                      ),
               ),
               const SizedBox(height: 4),
               Row(
@@ -848,16 +881,26 @@ class _TableConfigureDialogState extends State<TableConfigureDialog> {
                   ),
                 ],
               ),
-              _rowLabel('Size'),
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'compact', label: Text('Compact')),
-                  ButtonSegment(value: 'default', label: Text('Default')),
-                  ButtonSegment(value: 'large', label: Text('Large')),
-                ],
-                selected: {draft.density},
-                onSelectionChanged: (v) => setState(() => draft.density = v.first),
-              ),
+          _rowLabel('Size'),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'compact', label: Text('Compact')),
+              ButtonSegment(value: 'default', label: Text('Default')),
+              ButtonSegment(value: 'large', label: Text('Large')),
+            ],
+            selected: {draft.density},
+            onSelectionChanged: (v) => setState(() => draft.density = v.first),
+          ),
+          const SizedBox(height: 8),
+          _rowLabel('Thumbnails'),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'big', icon: Icon(Symbols.photo_size_select_large), label: Text('Big')),
+              ButtonSegment(value: 'tiny', icon: Icon(Symbols.photo_size_select_small), label: Text('Tiny')),
+            ],
+            selected: {draft.thumb},
+            onSelectionChanged: (v) => setState(() => draft.thumb = v.first),
+          ),
               const SizedBox(height: 8),
               toggleRow('Show header', draft.showHeader, (v) => draft.showHeader = v),
               toggleRow('Row hover highlight', draft.hoverHighlight, (v) => draft.hoverHighlight = v),

@@ -37,6 +37,7 @@ class TableConfig {
     this.sortColumn = 'none',
     this.sortAsc = true,
     Map<String, double>? widths,
+    this.thumb = 'big',
   }) : columns = columns ??
             const ['index', 'cover', 'title', 'artist', 'album', 'year', 'format', 'bitrate', 'duration', 'liked'],
        widths = widths ?? {
@@ -65,6 +66,7 @@ class TableConfig {
   String sortColumn;
   bool sortAsc;
   Map<String, double> widths;
+  String thumb;
 
   Map<String, dynamic> toJson() => {
         'display': display,
@@ -82,6 +84,7 @@ class TableConfig {
     'sortColumn': sortColumn,
     'sortAsc': sortAsc,
     'widths': widths,
+    'thumb': thumb,
   };
 
   static TableConfig fromJson(Map<String, dynamic> j) => TableConfig(
@@ -103,6 +106,7 @@ class TableConfig {
         sortAsc: j['sortAsc'] ?? true,
         widths: ((j['widths'] as Map?) ?? {}).map(
             (k, v) => MapEntry('$k', ((v as num?) ?? 48).toDouble())),
+        thumb: '${j['thumb'] ?? 'big'}',
       );
 }
 
