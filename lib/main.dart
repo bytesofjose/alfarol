@@ -21,14 +21,13 @@ import 'widgets/husky_mascot.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (!await _takeInstanceLock()) {
-    runApp(const MaterialApp(
-      home: Scaffold(
-        body: Center(
-          child: Text('Alfarol is already running — only one instance allowed.'),
-        ),
-      ),
-    ));
-    return;
+    try {
+      await Process.run('notify-send', [
+        'Alfarol',
+        'Alfarol is already running — only one instance allowed.'
+      ]);
+    } catch (_) {}
+    exit(0);
   }
   MediaKit.ensureInitialized();
   final settings = SettingsStore();
@@ -581,8 +580,10 @@ class TopBar extends StatelessWidget {
             ),
           ),
           const Spacer(),
-          PopupMenuButton<String>(
-            tooltip: 'Library source',
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: PopupMenuButton<String>(
+              tooltip: 'Library source',
             child: Chip(
               avatar: CircleAvatar(
                   child: Text(
@@ -633,11 +634,6 @@ class TopBar extends StatelessWidget {
               ),
             ],
           ),
-          IconButton(
-            mouseCursor: SystemMouseCursors.click,
-            icon: const Icon(Symbols.refresh),
-            tooltip: 'Reload',
-            onPressed: () => (context as Element).markNeedsBuild(),
           ),
           IconButton(
             mouseCursor: SystemMouseCursors.click,
@@ -1019,21 +1015,9 @@ class PlayerBar extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontWeight: FontWeight.w600)),
-                          StreamBuilder<Duration>(
-                            stream: player.raw.stream.position,
-                            builder: (context, posSnap) => StreamBuilder<Duration?>(
-                              stream: player.raw.stream.duration,
-                              builder: (context, durSnap) {
-                                final pos = posSnap.data ?? Duration.zero;
-                                final dur = durSnap.data ?? Duration.zero;
-                                return Text(
-                                    idle
-                                        ? 'idle'
-                                        : '${fmtDuration(pos)} / ${fmtDuration(dur)}',
-                                    style: Theme.of(context).textTheme.bodySmall);
-                              },
-                            ),
-                          ),
+                          if (!idle)
+                            Text(player.stateLabel,
+                                style: Theme.of(context).textTheme.bodySmall),
                         ],
                       ),
                     ),
@@ -1066,51 +1050,71 @@ class PlayerBar extends StatelessWidget {
               ),
         Expanded(
           child: Center(
-            child: Column(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                      IconButton(
-                        mouseCursor: SystemMouseCursors.click,
-                        tooltip: 'Shuffle',
-                        icon: Icon(
-                            player.shuffle ? Symbols.shuffle_on : Symbols.shuffle),
-                        color: player.shuffle
-                            ? Theme.of(context).colorScheme.primary
-                            : null,
-                        onPressed: player.toggleShuffle,
-                      ),
-                      IconButton(
-                        mouseCursor: SystemMouseCursors.click,
-                          tooltip: 'Previous',
-                          icon: const Icon(Symbols.skip_previous),
-                          onPressed: player.prev),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                            shape: const CircleBorder(),
-                            padding: const EdgeInsets.all(12)),
-                        onPressed: player.toggle,
-                        child: Icon(playing ? Symbols.pause : Symbols.play_arrow),
-                      ),
-                      IconButton(
-                        mouseCursor: SystemMouseCursors.click,
-                          tooltip: 'Next',
-                          icon: const Icon(Symbols.skip_next),
-                          onPressed: player.next),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  FractionallySizedBox(
-                    widthFactor: 0.2,
-                    alignment: Alignment.center,
-                    child: _progressBar(context),
-                  ),
-                ],
-              ),
+                IconButton(
+                  mouseCursor: SystemMouseCursors.click,
+                  tooltip: 'Stop',
+                  icon: const Icon(Symbols.stop),
+                  onPressed: player.stop,
+                ),
+                IconButton(
+                  mouseCursor: SystemMouseCursors.click,
+                  tooltip: 'Shuffle',
+                  icon: Icon(
+                      player.shuffle ? Symbols.shuffle_on : Symbols.shuffle),
+                  color: player.shuffle
+                      ? Theme.of(context).colorScheme.primary
+                      : null,
+                  onPressed: player.toggleShuffle,
+                ),
+                IconButton(
+                    mouseCursor: SystemMouseCursors.click,
+                    tooltip: 'Previous',
+                    icon: const Icon(Symbols.skip_previous),
+                    onPressed: () => player.prev()),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                      shape: const CircleBorder(),
+                      padding: const EdgeInsets.all(12)),
+                  onPressed: player.toggle,
+                  child: Icon(playing ? Symbols.pause : Symbols.play_arrow),
+                ),
+                IconButton(
+                    mouseCursor: SystemMouseCursors.click,
+                    tooltip: 'Next',
+                    icon: const Icon(Symbols.skip_next),
+                    onPressed: () => player.next()),
+                IconButton(
+                  mouseCursor: SystemMouseCursors.click,
+                  tooltip: switch (player.repeatMode) {
+                    1 => 'Repeat all',
+                    2 => 'Repeat one',
+                    _ => 'Repeat off',
+                  },
+                  icon: Icon(switch (player.repeatMode) {
+                    1 => Symbols.repeat_on,
+                    2 => Symbols.repeat_one_on,
+                    _ => Symbols.repeat,
+                  }),
+                  color: player.repeatMode == 0
+                      ? null
+                      : Theme.of(context).colorScheme.primary,
+                  onPressed: player.cycleRepeat,
+                ),
+                IconButton(
+                    mouseCursor: SystemMouseCursors.click,
+                    tooltip: 'Queue',
+                    icon: const Icon(Symbols.queue_music),
+                    onPressed: () => showModalBottomSheet(
+                      context: context,
+                      builder: (_) => const QueueSheet(),
+                    )),
+              ],
             ),
           ),
+        ),
               Expanded(
                 child: Align(
                   alignment: Alignment.centerRight,
@@ -1156,15 +1160,6 @@ class PlayerBar extends StatelessWidget {
                                   );
                                 },
                         ),
-                        IconButton(
-                          mouseCursor: SystemMouseCursors.click,
-                          tooltip: 'Queue',
-                          icon: const Icon(Symbols.queue_music),
-                          onPressed: () => showModalBottomSheet(
-                            context: context,
-                            builder: (_) => const QueueSheet(),
-                          ),
-                        ),
                       ],
                     ),
                   ),
@@ -1172,7 +1167,35 @@ class PlayerBar extends StatelessWidget {
               ),
             ],
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
+            child: Row(
+              children: [
+                _timeLabel(context, true),
+                const SizedBox(width: 8),
+                Expanded(child: _progressBar(context)),
+                const SizedBox(width: 8),
+                _timeLabel(context, false),
+              ],
+            ),
+          ),
       ],
+      ),
+    );
+  }
+
+  Widget _timeLabel(BuildContext context, bool position) {
+    final player = context.watch<PlayerController>();
+    return StreamBuilder<Duration>(
+      stream: player.raw.stream.position,
+      builder: (context, posSnap) => StreamBuilder<Duration?>(
+        stream: player.raw.stream.duration,
+        builder: (context, durSnap) {
+          final pos = posSnap.data ?? Duration.zero;
+          final dur = durSnap.data ?? Duration.zero;
+          return Text(fmtDuration(position ? pos : dur),
+              style: Theme.of(context).textTheme.bodySmall);
+        },
       ),
     );
   }
@@ -1280,7 +1303,7 @@ class _PlaybackSettings extends StatelessWidget {
     final offline = context.watch<OfflineStore>();
     const options = {0: 'Original', 128: '128 kbps', 192: '192 kbps', 320: '320 kbps'};
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 24, 16),
       children: [
         ListTile(
           leading: const Icon(Symbols.tune),
@@ -1380,7 +1403,7 @@ class _AppearanceSettings extends StatelessWidget {
           ),
         );
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 24, 16),
       children: [
         const Padding(
           padding: EdgeInsets.only(bottom: 8),
@@ -1457,7 +1480,7 @@ class _AccountSettings extends StatelessWidget {
     final local = context.watch<LocalStore>();
     final pathCtl = TextEditingController();
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 24, 16),
       children: [
         const Center(child: HuskyMascot(size: 72)),
         const SizedBox(height: 8),
@@ -1566,7 +1589,7 @@ class _AboutSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 24, 16),
       children: const [
         Center(child: HuskyMascot(size: 96, happy: true)),
         SizedBox(height: 12),
