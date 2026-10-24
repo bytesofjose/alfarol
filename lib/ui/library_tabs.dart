@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -31,14 +30,6 @@ class _SongsTabState extends State<SongsTab> {
       if (songs.isNotEmpty) return songs;
       return api.getRandomSongs(size: 100);
     });
-    if (Platform.environment['ALFAROL_AUTOPLAY'] == '1') {
-      _future.then((songs) async {
-        if (!mounted || songs.isEmpty) return;
-        final player = context.read<PlayerController>();
-        await player.setVolume(0);
-        await player.playSongs(songs);
-      });
-    }
   }
 
   @override
