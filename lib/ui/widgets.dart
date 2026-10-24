@@ -368,7 +368,7 @@ const songColumns = [
   SongColumn('bitrate', 'Bitrate', true),
   SongColumn('duration', 'Duration', true),
   SongColumn('liked', 'Fav', false),
-  SongColumn('more', '', false),
+  SongColumn('more', '⋯', false),
 ];
 
 dynamic _cellKey(Map<String, dynamic> s, String col) => switch (col) {
