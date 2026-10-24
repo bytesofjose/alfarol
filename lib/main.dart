@@ -1200,12 +1200,6 @@ class Sidebar extends StatelessWidget {
                           decoration: InputDecoration(
                             hintText: 'Search',
                             prefixIcon: const Icon(Symbols.search, size: 20),
-                            suffixIcon: IconButton(
-                              mouseCursor: SystemMouseCursors.click,
-                              tooltip: 'Search',
-                              icon: const Icon(Symbols.arrow_outward, size: 20),
-                              onPressed: () => onSearch(searchCtl.text.trim()),
-                            ),
                             filled: true,
                             fillColor:
                                 Theme.of(context).colorScheme.surface,
@@ -1217,6 +1211,7 @@ class Sidebar extends StatelessWidget {
                                 const EdgeInsets.symmetric(vertical: 6),
                             isDense: true,
                           ),
+                          onTap: () => onSearch(searchCtl.text.trim()),
                           onSubmitted: onSearch,
                         ),
                       ),

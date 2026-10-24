@@ -61,12 +61,16 @@ class PlayerBar extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
+          SizedBox(
+            height: 64,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     if (!idle && api != null && coverId != null)
                       InkWell(
@@ -84,13 +88,26 @@ class PlayerBar extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                              idle
-                                  ? 'Nothing playing — pick a song'
-                                  : (song?['title'] ?? ''),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w600)),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                    idle
+                                        ? 'Nothing playing — pick a song'
+                                        : (song?['title'] ?? ''),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w600)),
+                              ),
+                              if (song != null) ...[
+                                const SizedBox(width: 6),
+                                MetalCodecBadge(codec: codecOf(song)),
+                              ],
+                            ],
+                          ),
                           if (!idle) ...[
                             Text('${song?['artist'] ?? ''}',
                                 maxLines: 1,
@@ -106,6 +123,7 @@ class PlayerBar extends StatelessWidget {
                     ),
                   ],
                 ),
+                  ),
               ),
         Expanded(
           child: Center(
@@ -258,7 +276,8 @@ class PlayerBar extends StatelessWidget {
                     ),
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
           LayoutBuilder(builder: (context, cons) {
             final w = cons.maxWidth * 0.3;
