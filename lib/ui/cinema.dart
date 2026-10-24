@@ -2,6 +2,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'dart:math' show sin;
+import 'dart:ui';
+import 'package:palette_generator/palette_generator.dart';
 import '../player/player_controller.dart';
 import 'widgets.dart';
 import '../widgets/husky_mascot.dart';
@@ -36,77 +38,239 @@ class _CinemaPageState extends State<CinemaPage>
     final song = player.currentSong;
     final coverId = player.currentCoverId;
     final playing = player.stateLabel == 'playing';
+    final coverUrl =
+        (api != null && coverId != null) ? api.coverUrl(coverId, size: 800) : null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Cinema')),
-      body: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        title: const Text('Cinema'),
+        backgroundColor: Colors.transparent,
+      ),
+      body: Stack(
         children: [
-          SizedBox(
-            width: 360,
-            child: ListView(
-              padding: const EdgeInsets.all(24),
-              children: [
-                if (api != null && coverId != null)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: Image.network(
-                      api.coverUrl(coverId, size: 800),
-                      width: 312,
-                      height: 312,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) =>
-                          const HuskyMascot(size: 200, happy: true),
-                    ),
-                  )
-                else
-                  HuskyMascot(size: 200, happy: playing),
-                const SizedBox(height: 16),
-                Text(player.currentLabel ?? 'Nothing playing',
-                    style: const TextStyle(
-                        fontSize: 24, fontWeight: FontWeight.bold)),
-                if (song != null) ...[
-                  const SizedBox(height: 4),
-                  Text('${song['artist'] ?? ''}',
-                      style: Theme.of(context).textTheme.titleMedium),
-                  Text('${song['album'] ?? ''}',
-                      style: Theme.of(context).textTheme.bodyMedium),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      FormatBadge(song: song),
-                      const SizedBox(width: 8),
-                      Text(fmtBitrate(song['bitRate']),
+          _CinemaBackdrop(
+              key: ValueKey(coverUrl ?? 'noidle'), coverUrl: coverUrl),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(24, 88, 24, 24),
+                  children: [
+                    if (coverUrl != null)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: Image.network(
+                          coverUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) =>
+                              const HuskyMascot(size: 200, happy: true),
+                        ),
+                      )
+                    else
+                      HuskyMascot(size: 200, happy: playing),
+                    const SizedBox(height: 16),
+                    Text(player.currentLabel ?? 'Nothing playing',
+                        style: const TextStyle(
+                            fontSize: 24, fontWeight: FontWeight.bold)),
+                    if (song != null) ...[
+                      const SizedBox(height: 4),
+                      Text('${song['artist'] ?? ''}',
+                          style: Theme.of(context).textTheme.titleMedium),
+                      Text('${song['album'] ?? ''}',
                           style: Theme.of(context).textTheme.bodyMedium),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          FormatBadge(song: song),
+                          const SizedBox(width: 8),
+                          Text(fmtBitrate(song['bitRate']),
+                              style:
+                                  Theme.of(context).textTheme.bodyMedium),
+                        ],
+                      ),
                     ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const VerticalDivider(width: 1),
-          Expanded(
-            child: Column(
-              children: [
-                TabBar(
-                  controller: _tabs,
-                  tabs: const [
-                    Tab(icon: Icon(Symbols.queue_music), text: 'Up next'),
-                    Tab(icon: Icon(Symbols.lyrics), text: 'Lyrics'),
-                    Tab(icon: Icon(Symbols.graphic_eq), text: 'Visualizer'),
                   ],
                 ),
-                Expanded(
-                  child: TabBarView(
-                    controller: _tabs,
-                    children: const [
-                      _CinemaQueue(),
-                      _CinemaLyrics(),
-                      _CinemaVisual(),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 64),
+                  child: Column(
+                    children: [
+                      TabBar(
+                        controller: _tabs,
+                        tabs: const [
+                          Tab(
+                              icon: Icon(Symbols.queue_music),
+                              text: 'Up next'),
+                          Tab(icon: Icon(Symbols.lyrics), text: 'Lyrics'),
+                          Tab(
+                              icon: Icon(Symbols.graphic_eq),
+                              text: 'Visualizer'),
+                        ],
+                      ),
+                      Expanded(
+                        child: TabBarView(
+                          controller: _tabs,
+                          children: const [
+                            _CinemaQueue(),
+                            _CinemaLyrics(),
+                            _CinemaVisual(),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ],
+              ),
+            ],
+          ),
+        ],
+      ),
+      bottomNavigationBar: const _CinemaBar(),
+    );
+  }
+}
+
+class _CinemaBackdrop extends StatelessWidget {
+  const _CinemaBackdrop({super.key, required this.coverUrl});
+
+  final String? coverUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = Theme.of(context).colorScheme.surface;
+    if (coverUrl == null) return Container(color: fallback);
+    return FutureBuilder<PaletteGenerator>(
+      future: PaletteGenerator.fromImageProvider(NetworkImage(coverUrl!)),
+      builder: (context, snap) {
+        final pal = snap.data;
+        final a = pal?.dominantColor?.color ?? fallback;
+        final b = pal?.darkMutedColor?.color ?? a;
+        return Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [a, b],
             ),
+          ),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 42, sigmaY: 42),
+            child: Container(
+                color: Theme.of(context)
+                    .colorScheme
+                    .surface
+                    .withValues(alpha: 0.45)),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _CinemaBar extends StatelessWidget {
+  const _CinemaBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final player = context.watch<PlayerController>();
+    final playing = player.stateLabel == 'playing';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Center(
+            child: FractionallySizedBox(
+              widthFactor: 0.8,
+              child: Row(
+                children: [
+                  StreamBuilder<Duration>(
+                    stream: player.positionStream,
+                    builder: (context, posSnap) {
+                      final pos = posSnap.data ?? Duration.zero;
+                      return Text(fmtDuration(pos),
+                          style: Theme.of(context).textTheme.bodySmall);
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: StreamBuilder<Duration>(
+                      stream: player.positionStream,
+                      builder: (context, posSnap) =>
+                          StreamBuilder<Duration?>(
+                        stream: player.durationStream,
+                        builder: (context, durSnap) {
+                          final pos = posSnap.data ?? Duration.zero;
+                          final dur = durSnap.data ?? Duration.zero;
+                          final max = dur.inMilliseconds.toDouble();
+                          final v = max <= 0
+                              ? 0.0
+                              : (pos.inMilliseconds.toDouble())
+                                  .clamp(0.0, max);
+                          return Slider(
+                            mouseCursor: SystemMouseCursors.click,
+                            value: v,
+                            max: max <= 0 ? 1 : max,
+                            onChanged: (nv) => player.seek(Duration(
+                                milliseconds: nv.toInt())),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  StreamBuilder<Duration?>(
+                    stream: player.durationStream,
+                    builder: (context, durSnap) {
+                      final dur = durSnap.data ?? Duration.zero;
+                      return Text(fmtDuration(dur),
+                          style: Theme.of(context).textTheme.bodySmall);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              IconButton(
+                mouseCursor: SystemMouseCursors.click,
+                tooltip: 'Stop',
+                icon: const Icon(Symbols.stop),
+                onPressed: player.stop,
+              ),
+              IconButton(
+                mouseCursor: SystemMouseCursors.click,
+                tooltip: 'Previous',
+                icon: const Icon(Symbols.skip_previous),
+                onPressed: () => player.prev(),
+              ),
+              OrbPlayButton(playing: playing, onTap: player.toggle),
+              IconButton(
+                mouseCursor: SystemMouseCursors.click,
+                tooltip: 'Next',
+                icon: const Icon(Symbols.skip_next),
+                onPressed: () => player.next()),
+              IconButton(
+                mouseCursor: SystemMouseCursors.click,
+                tooltip: switch (player.repeatMode) {
+                  1 => 'Repeat all',
+                  2 => 'Repeat one',
+                  _ => 'Repeat off',
+                },
+                icon: Icon(switch (player.repeatMode) {
+                  1 => Symbols.repeat_on,
+                  2 => Symbols.repeat_one_on,
+                  _ => Symbols.repeat,
+                }),
+                onPressed: player.cycleRepeat,
+              ),
+            ],
           ),
         ],
       ),

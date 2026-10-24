@@ -23,7 +23,7 @@ import 'widgets/husky_mascot.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  print('alfarol build-20261024F starting'); // ignore: avoid_print
+  print('alfarol build-20261024G starting'); // ignore: avoid_print
   await windowManager.ensureInitialized();
   await windowManager.waitUntilReadyToShow(
     const WindowOptions(
@@ -967,9 +967,8 @@ class TopBar extends StatelessWidget {
       child: Container(
         height: 38,
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          border:
-              Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: Colors.grey)),
         ),
         child: LayoutBuilder(
           builder: (context, cons) {
@@ -1508,9 +1507,8 @@ class Sidebar extends StatelessWidget {
         );
     return Container(
       width: collapsed ? 64 : 250,
-      decoration: BoxDecoration(
-        border:
-            Border(right: BorderSide(color: Theme.of(context).dividerColor)),
+      decoration: const BoxDecoration(
+        border: Border(right: BorderSide(color: Colors.grey)),
       ),
         child: Column(
         children: [
