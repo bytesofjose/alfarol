@@ -28,14 +28,10 @@ class _SongsTabState extends State<SongsTab> {
   void _load({bool force = false}) {
     final api = context.read<PlayerController>().api!;
     final sid = context.read<ServerStore>().currentId ?? '';
-    Future<List<Map<String, dynamic>>> fetch() =>
-        api.getNewestSongs(albumCount: 30).then((songs) async {
-      if (songs.isNotEmpty) return songs;
-      return api.getRandomSongs(size: 100);
-    });
+    Future<List<Map<String, dynamic>>> fetch() => api.getAllSongs();
     _future = force
-        ? TabFutureCache.refresh('songs:$sid', fetch)
-        : TabFutureCache.get('songs:$sid', fetch);
+        ? TabFutureCache.refresh('allsongs:$sid', fetch)
+        : TabFutureCache.get('allsongs:$sid', fetch);
   }
 
   @override
@@ -135,6 +131,7 @@ class _SongsTabState extends State<SongsTab> {
               child: SongTable(
                 songs: songs,
                 showNumbers: true,
+                pagination: 'paged',
                 onPlay: (visible, start) => player.playSongs(visible, start: start),
               ),
             ),

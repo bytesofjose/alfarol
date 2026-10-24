@@ -9,6 +9,10 @@ class PlayerController extends ChangeNotifier {
   PlayerController() {
     _player = Player(
         configuration: const PlayerConfiguration(logLevel: MPVLogLevel.info));
+    _player.stream.duration.listen((_) {
+      if (_disposed || engine != 'mpv') return;
+      notifyListeners();
+    });
     _player.stream.playing.listen((playing) {
       if (_disposed || engine != 'mpv') return;
       stateLabel = playing ? 'playing' : 'paused';
@@ -55,6 +59,8 @@ class PlayerController extends ChangeNotifier {
     });
     _web.onDurationChanged.listen((d) {
       _webDuration = d;
+      if (_disposed || engine != 'web') return;
+      notifyListeners();
     });
   }
 
