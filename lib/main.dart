@@ -280,7 +280,20 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
-  Section section = Section.home;
+  Section section = switch (Platform.environment['ALFAROL_TAB']
+          ?.toLowerCase() ??
+      '') {
+    'search' => Section.search,
+    'songs' => Section.songs,
+    'favorites' => Section.favorites,
+    'albums' => Section.albums,
+    'artists' => Section.artists,
+    'local' => Section.local,
+    'playlists' => Section.playlists,
+    'radio' => Section.radio,
+    'settings' => Section.settings,
+    _ => Section.home,
+  };
   final searchCtl = TextEditingController();
   bool playlistsOpen = true;
   bool collapsed = false;
