@@ -430,14 +430,19 @@ class _SearchPageState extends State<SearchPage> {
                     ],
                     if (albums.isNotEmpty) ...[
                       const ListTile(title: Text('Albums', style: TextStyle(fontWeight: FontWeight.bold))),
-                      for (final a in albums)
-                        ListTile(
-                          title: Text('${a['name'] ?? a['title'] ?? '?'}'),
-                          subtitle: Text('${a['artist'] ?? ''}'),
-                          trailing: const Icon(Symbols.album),
+                      GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 180, childAspectRatio: 0.78, crossAxisSpacing: 12, mainAxisSpacing: 12),
+                        itemCount: albums.length,
+                        itemBuilder: (_, i) => AlbumCard(
+                          album: albums[i],
                           onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(builder: (_) => AlbumPage(album: a))),
+                              MaterialPageRoute(builder: (_) => AlbumPage(album: albums[i]))),
                         ),
+                      ),
                     ],
                     if (artists.isNotEmpty) ...[
                       const ListTile(title: Text('Artists', style: TextStyle(fontWeight: FontWeight.bold))),

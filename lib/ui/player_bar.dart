@@ -67,9 +67,11 @@ class PlayerBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
-                  child: Align(
+                  child: Container(
+                    height: 64,
                     alignment: Alignment.centerLeft,
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     if (!idle && api != null && coverId != null)
@@ -87,6 +89,7 @@ class PlayerBar extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Row(
                             mainAxisSize: MainAxisSize.min,
@@ -125,9 +128,12 @@ class PlayerBar extends StatelessWidget {
                   ),
               ),
         Expanded(
-          child: Center(
+          child: Container(
+            height: 64,
+            alignment: Alignment.center,
             child: Row(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 IconButton(
                   mouseCursor: SystemMouseCursors.click,
@@ -186,7 +192,8 @@ class PlayerBar extends StatelessWidget {
           ),
         ),
               Expanded(
-                child: Align(
+                child: Container(
+                  height: 64,
                   alignment: Alignment.centerRight,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
