@@ -598,7 +598,7 @@ class TopBar extends StatelessWidget {
         : (player.radioLabel ?? '');
     return DragToMoveArea(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
         decoration: BoxDecoration(
           border:
               Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
@@ -751,6 +751,12 @@ class TopBar extends StatelessWidget {
             icon: const Icon(Symbols.settings),
             tooltip: 'Settings',
             onPressed: onSettings,
+          ),
+          const SizedBox(width: 4),
+          Container(
+            width: 1,
+            height: 20,
+            color: Theme.of(context).dividerColor,
           ),
           const SizedBox(width: 4),
           IconButton(
@@ -1062,18 +1068,6 @@ class Sidebar extends StatelessWidget {
                   )
                 : Row(
                     children: [
-                      IconButton(
-                        mouseCursor: SystemMouseCursors.click,
-                        tooltip: 'Back',
-                        icon: const Icon(Symbols.arrow_back),
-                        onPressed: onBack,
-                      ),
-                      IconButton(
-                        mouseCursor: SystemMouseCursors.click,
-                        tooltip: 'Forward',
-                        icon: const Icon(Symbols.arrow_forward),
-                        onPressed: onForward,
-                      ),
                       Expanded(
                         child: TextField(
                           controller: searchCtl,
@@ -1093,22 +1087,26 @@ class Sidebar extends StatelessWidget {
                           onSubmitted: onSearch,
                         ),
                       ),
+                      IconButton(
+                        mouseCursor: SystemMouseCursors.click,
+                        tooltip: 'Back',
+                        icon: const Icon(Symbols.arrow_back),
+                        onPressed: canBack ? onBack : null,
+                      ),
+                      IconButton(
+                        mouseCursor: SystemMouseCursors.click,
+                        tooltip: 'Forward',
+                        icon: const Icon(Symbols.arrow_forward),
+                        onPressed: canForward ? onForward : null,
+                      ),
                     ],
                   ),
           ),
           Padding(
             padding: const EdgeInsets.all(8),
             child: Row(
-              mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
+              mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.end,
               children: [
-                if (!collapsed)
-                  const Row(
-                    children: [
-                      HuskyMascot(size: 32, happy: true),
-                      SizedBox(width: 8),
-                      Text('Alfarol', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    ],
-                  ),
                 IconButton(
                   mouseCursor: SystemMouseCursors.click,
                   tooltip: collapsed ? 'Expand sidebar' : 'Collapse sidebar',

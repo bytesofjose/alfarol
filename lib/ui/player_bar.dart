@@ -85,13 +85,20 @@ class PlayerBar extends StatelessWidget {
                           Text(
                               idle
                                   ? 'Nothing playing — pick a song'
-                                  : (player.currentLabel ?? ''),
+                                  : (song?['title'] ?? ''),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontWeight: FontWeight.w600)),
-                          if (!idle)
-                            Text(player.stateLabel,
+                          if (!idle) ...[
+                            Text('${song?['artist'] ?? ''}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.bodySmall),
+                            Text('${song?['album'] ?? ''}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall),
+                          ],
                         ],
                       ),
                     ),

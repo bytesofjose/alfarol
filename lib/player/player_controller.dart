@@ -253,6 +253,10 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> toggle() async {
     if (queue.isEmpty && radioLabel == null) return;
+    if (stateLabel == 'stopped' && queue.isNotEmpty) {
+      await _playIndex(queueIndex);
+      return;
+    }
     if (_player.state.playing) {
       await _player.pause();
     } else {
