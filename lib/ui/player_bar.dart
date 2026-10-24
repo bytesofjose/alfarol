@@ -94,7 +94,8 @@ class PlayerBar extends StatelessWidget {
                                 child: Text(
                                     idle
                                         ? 'Nothing playing — pick a song'
-                                        : (song?['title'] ?? ''),
+                                        : _shortTitle(
+                                            '${song?['title'] ?? ''}'),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
@@ -298,6 +299,9 @@ class PlayerBar extends StatelessWidget {
             ),
         );
   }
+
+  String _shortTitle(String t) =>
+      t.characters.length > 20 ? '${t.characters.take(20)}…' : t;
 
   Widget _timeLabel(BuildContext context, bool position) {
     final player = context.watch<PlayerController>();
