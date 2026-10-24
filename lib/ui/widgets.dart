@@ -157,8 +157,8 @@ class _MetalCodecBadgeState extends State<MetalCodecBadge>
   void initState() {
     super.initState();
     _ctl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 2200))
-      ..repeat();
+        vsync: this, duration: const Duration(milliseconds: 3700))
+      ..repeat(reverse: true);
   }
 
   @override
@@ -170,49 +170,92 @@ class _MetalCodecBadgeState extends State<MetalCodecBadge>
   @override
   Widget build(BuildContext context) {
     if (widget.codec.isEmpty) return const SizedBox.shrink();
+    final color = FormatBadge._colors[widget.codec.toLowerCase()] ??
+        Theme.of(context).colorScheme.outline;
     return RepaintBoundary(
       child: AnimatedBuilder(
         animation: _ctl,
         builder: (context, _) {
-          final p = (_ctl.value * 1.4 - 0.2).clamp(0.0, 1.0);
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .outline
-                      .withValues(alpha: 0.7)),
-              gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                stops: [
-                  0.0,
-                  (p - 0.18).clamp(0.0, 1.0),
-                  p,
-                  (p + 0.18).clamp(0.0, 1.0),
-                  1.0,
-                ],
-                colors: const [
-                  Color(0xFF8E8E93),
-                  Color(0xFFAEAEB2),
-                  Color(0xFFFFFFFF),
-                  Color(0xFFAEAEB2),
-                  Color(0xFF8E8E93),
-                ],
+          final v = _ctl.value;
+          final phase = v + 0.05 * _sin(v * 4 * 3.14159265);
+          return CustomPaint(
+            foregroundPainter: _SheenPainter(phase: phase),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                border: Border.all(color: color.withValues(alpha: 0.7)),
+                borderRadius: BorderRadius.circular(4),
               ),
+              child: Text(widget.codec,
+                  style: Theme.of(context)
+                      .textTheme
+                      .labelSmall
+                      ?.copyWith(fontWeight: FontWeight.bold, color: color)),
             ),
-            child: Text(widget.codec,
-                style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF2C2C2E))),
           );
         },
       ),
     );
   }
+
+  double _sin(double x) {
+    final y = x % (2 * 3.14159265);
+    final y2 = y * y;
+    return y - y2 * y / 6 + y2 * y2 * y / 120;
+  }
+}
+
+class _SheenPainter extends CustomPainter {
+  _SheenPainter({required this.phase});
+
+  final double phase;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.clipRRect(RRect.fromLTRBR(
+        1, 1, size.width - 1, size.height - 1, const Radius.circular(3)));
+    for (final line in [0, 1]) {
+      final paint = Paint()
+        ..color = Colors.white.withValues(alpha: line == 0 ? 0.85 : 0.45)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = line == 0 ? 1.6 : 1.1
+        ..strokeCap = StrokeCap.round
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5);
+      final path = Path();
+      var first = true;
+      for (var x = -4.0; x <= size.width + 4; x += 2) {
+        final y = size.height * 0.5 +
+            size.height *
+                0.30 *
+                (0.7 *
+                        _sin(x / size.width * 2 * 3.14159265 * 1.5 +
+                            phase * 2 * 3.14159265) +
+                    0.3 *
+                        _sin(x / size.width * 2 * 3.14159265 * 3.0 -
+                            phase * 2 * 3.14159265 +
+                            1.4 +
+                            line * 1.1));
+        if (first) {
+          path.moveTo(x, y);
+          first = false;
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+      canvas.drawPath(path, paint);
+    }
+    canvas.restore();
+  }
+
+  double _sin(double x) {
+    final y = x % (2 * 3.14159265);
+    final y2 = y * y;
+    return y - y2 * y / 6 + y2 * y2 * y / 120;
+  }
+
+  @override
+  bool shouldRepaint(covariant _SheenPainter old) => old.phase != phase;
 }
 
 class HoverCover extends StatefulWidget {

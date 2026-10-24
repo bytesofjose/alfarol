@@ -336,6 +336,7 @@ class _ShellState extends State<Shell> {
   final searchCtl = TextEditingController();
   bool playlistsOpen = true;
   bool _forceExpanded = false;
+  Map<String, dynamic>? _openPlaylist;
   Future<List<Map<String, dynamic>>>? _playlistsFuture;
   final List<Section> _history = [Section.home];
   int _hi = 0;
@@ -443,7 +444,7 @@ class _ShellState extends State<Shell> {
   }
 
   void _goSection(Section s) {
-    if (s == section) return;
+    if (s == section && _openPlaylist == null) return;
     setState(() {
       if (_hi < _history.length - 1) {
         _history.removeRange(_hi + 1, _history.length);
@@ -451,10 +452,15 @@ class _ShellState extends State<Shell> {
       _history.add(s);
       _hi = _history.length - 1;
       section = s;
+      _openPlaylist = null;
     });
   }
 
   void _goBack() {
+    if (_openPlaylist != null) {
+      setState(() => _openPlaylist = null);
+      return;
+    }
     if (_hi > 0) {
       setState(() {
         _hi--;
@@ -470,6 +476,7 @@ class _ShellState extends State<Shell> {
       setState(() {
         _hi++;
         section = _history[_hi];
+        _openPlaylist = null;
       });
     }
   }
@@ -569,9 +576,11 @@ class _ShellState extends State<Shell> {
                       onTogglePlaylists: () =>
                           setState(() => playlistsOpen = !playlistsOpen),
                       onSection: _goSection,
-                      onPlaylist: (p) => Navigator.of(context).push(
-                          MaterialPageRoute(
-                              builder: (_) => PlaylistPage(playlist: p))),
+                      onPlaylist: (p) => setState(() {
+                        _openPlaylist =
+                            (_openPlaylist?['id'] == p['id']) ? null : p;
+                      }),
+                      openPlaylistId: _openPlaylist?['id'] as String?,
                       onPlaylistsChanged: _reloadPlaylists,
                       searchCtl: searchCtl,
                       onSearch: _openSearch,
@@ -648,6 +657,14 @@ class _ShellState extends State<Shell> {
   }
 
   Widget _content() {
+    final open = _openPlaylist;
+    if (open != null) {
+      return _PlaylistInline(
+        key: ValueKey('playlist:${open['id']}'),
+        playlist: open,
+        onBack: () => setState(() => _openPlaylist = null),
+      );
+    }
     return switch (section) {
       Section.home => const HomeTab(),
       Section.radio => const RadioTab(),
@@ -660,6 +677,127 @@ class _ShellState extends State<Shell> {
       Section.search => SearchViewPage(onOpenSearch: _openSearch),
       Section.settings => const SettingsPane(),
     };
+  }
+}
+
+class _PlaylistInline extends StatefulWidget {
+  const _PlaylistInline(
+      {super.key, required this.playlist, required this.onBack});
+
+  final Map<String, dynamic> playlist;
+  final VoidCallback onBack;
+
+  @override
+  State<_PlaylistInline> createState() => _PlaylistInlineState();
+}
+
+class _PlaylistInlineState extends State<_PlaylistInline> {
+  Future<Map<String, dynamic>>? _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load({bool force = false}) {
+    final api = context.read<PlayerController>().api!;
+    _future = force
+        ? TabFutureCache.refresh('playlist:${widget.playlist['id']}',
+            () => api.getPlaylist(widget.playlist['id'] as String))
+        : TabFutureCache.get('playlist:${widget.playlist['id']}',
+            () => api.getPlaylist(widget.playlist['id'] as String));
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final player = context.watch<PlayerController>();
+    final api = player.api!;
+    return RefreshIndicator(
+      onRefresh: () async => _load(force: true),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 12, 0),
+            child: Row(
+              children: [
+                IconButton(
+                  mouseCursor: SystemMouseCursors.click,
+                  tooltip: 'Back',
+                  icon: const Icon(Symbols.arrow_back),
+                  onPressed: widget.onBack,
+                ),
+                Expanded(
+                  child: Text('${widget.playlist['name'] ?? 'Playlist'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 18, fontWeight: FontWeight.bold)),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: FutureBuilder<Map<String, dynamic>>(
+              future: _future,
+              builder: (context, snap) {
+                if (snap.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snap.hasError) {
+                  return Center(child: Text('Failed: ${snap.error}'));
+                }
+                final songs = ((snap.data?['entry'] as List?) ?? [])
+                    .cast<Map<String, dynamic>>();
+                final total = songs.fold(
+                    Duration.zero,
+                    (d, s) =>
+                        d +
+                        Duration(
+                            seconds: ((s['duration'] ?? 0) as num).toInt()));
+                return SongCollectionView(
+                  title: '${widget.playlist['name'] ?? 'Playlist'}',
+                  stats: '${songs.length} tracks · ${fmtDuration(total)}',
+                  coverUrl: randomCover(api, songs,
+                      seed: 'playlist:${widget.playlist['id']}'.hashCode),
+                  songs: songs,
+                  showNumbers: true,
+                  onPlayAll:
+                      songs.isEmpty ? null : () => player.playSongs(songs),
+                  onDownloadAll: songs.isEmpty
+                      ? null
+                      : () async {
+                          final off = context.read<OfflineStore>();
+                          var n = 0;
+                          for (final s in songs) {
+                            if (await off.downloadTrack(api, s)) n++;
+                          }
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                    content: Text(
+                                        'Downloaded $n of ${songs.length} tracks')));
+                          }
+                        },
+                  onPlay: (visible, start) =>
+                      player.playSongs(visible, start: start),
+                  onRemove: (song) async {
+                    final idx =
+                        songs.indexWhere((s) => s['id'] == song['id']);
+                    if (idx < 0) return;
+                    await api.updatePlaylist(
+                        widget.playlist['id'] as String,
+                        songIndexesToRemove: [idx]);
+                    _load(force: true);
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -686,40 +824,56 @@ class TopBar extends StatelessWidget {
         : (player.radioLabel ?? '');
     return DragToMoveArea(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+        height: 38,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
           border:
               Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: nowStr.isEmpty
-                    ? const SizedBox.shrink()
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Symbols.music_note,
-                              size: 16,
-                              color: Theme.of(context).colorScheme.primary),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(nowStr,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600)),
+        child: LayoutBuilder(
+          builder: (context, cons) {
+            final compact = cons.maxWidth < 900;
+            final btnStyle = IconButton.styleFrom(
+              minimumSize: const Size(32, 32),
+              padding: const EdgeInsets.all(4),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            );
+            final iconSize = compact ? 17.0 : 18.0;
+            final gap = compact ? 2.0 : 6.0;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: nowStr.isEmpty
+                        ? const SizedBox.shrink()
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Symbols.music_note,
+                                  size: 14,
+                                  color:
+                                      Theme.of(context).colorScheme.primary),
+                              SizedBox(width: gap),
+                              Flexible(
+                                child: Text(
+                                    compact
+                                        ? '${song?['title'] ?? player.radioLabel ?? ''}'
+                                        : nowStr,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600)),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-              ),
-            ),
+                  ),
+                ),
             if (nowPlaying.isNotEmpty) ...[
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
+                padding: EdgeInsets.symmetric(horizontal: gap),
                 child: MouseRegion(
                   cursor: SystemMouseCursors.click,
                   child: GestureDetector(
@@ -779,27 +933,33 @@ class TopBar extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 4),
             ],
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
+              padding: EdgeInsets.symmetric(horizontal: gap),
               child: MouseRegion(
                 cursor: SystemMouseCursors.click,
                 child: PopupMenuButton<String>(
                   tooltip: 'Library source',
                   child: Chip(
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    labelPadding:
+                        const EdgeInsets.symmetric(horizontal: 4),
+                    visualDensity: VisualDensity.compact,
                     avatar: CircleAvatar(
+                        radius: 10,
                         child: Text(
                             (current?.name.isNotEmpty == true
                                     ? current!.name[0]
                                     : 'N')
                                 .toUpperCase(),
-                            style: const TextStyle(fontSize: 12))),
+                            style: const TextStyle(fontSize: 10))),
                     label: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(current?.name ?? 'server'),
-                        const Icon(Symbols.arrow_drop_down, size: 18),
+                        Text(current?.name ?? 'server',
+                            style: const TextStyle(fontSize: 12)),
+                        const Icon(Symbols.arrow_drop_down, size: 16),
                       ],
                     ),
                   ),
@@ -843,30 +1003,33 @@ class TopBar extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
+              padding: EdgeInsets.symmetric(horizontal: gap),
               child: IconButton(
+                style: btnStyle,
                 mouseCursor: SystemMouseCursors.click,
-                icon: const Icon(Symbols.settings),
+                icon: Icon(Symbols.settings, size: iconSize),
                 tooltip: 'Settings',
                 onPressed: onSettings,
               ),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 2),
             Container(
               width: 1,
-              height: 20,
+              height: 18,
               color: Theme.of(context).dividerColor,
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 2),
             IconButton(
+              style: btnStyle,
               mouseCursor: SystemMouseCursors.click,
-              icon: const Icon(Symbols.remove),
+              icon: Icon(Symbols.remove, size: iconSize),
               tooltip: 'Minimize',
               onPressed: () => windowManager.minimize(),
             ),
             IconButton(
+              style: btnStyle,
               mouseCursor: SystemMouseCursors.click,
-              icon: const Icon(Symbols.crop_square),
+              icon: Icon(Symbols.crop_square, size: iconSize),
               tooltip: 'Maximize',
               onPressed: () async {
                 if (await windowManager.isMaximized()) {
@@ -877,12 +1040,15 @@ class TopBar extends StatelessWidget {
               },
             ),
             IconButton(
+              style: btnStyle,
               mouseCursor: SystemMouseCursors.click,
-              icon: const Icon(Symbols.close),
+              icon: Icon(Symbols.close, size: iconSize),
               tooltip: 'Close',
               onPressed: () => windowManager.close(),
             ),
-          ],
+              ],
+            );
+          },
         ),
       ),
     );
@@ -1119,6 +1285,7 @@ class Sidebar extends StatelessWidget {
     required this.onTogglePlaylists,
     required this.onSection,
     required this.onPlaylist,
+    this.openPlaylistId,
     required this.onPlaylistsChanged,
     required this.searchCtl,
     required this.onSearch,
@@ -1136,6 +1303,7 @@ class Sidebar extends StatelessWidget {
   final VoidCallback onTogglePlaylists;
   final void Function(Section s) onSection;
   final void Function(Map<String, dynamic> p) onPlaylist;
+  final String? openPlaylistId;
   final VoidCallback onPlaylistsChanged;
   final TextEditingController searchCtl;
   final void Function(String q) onSearch;
@@ -1340,6 +1508,13 @@ class Sidebar extends StatelessWidget {
                                   ListTile(
                                     mouseCursor: SystemMouseCursors.click,
                                     dense: true,
+                                    selected:
+                                        openPlaylistId == p['id'],
+                                    selectedTileColor: color.primaryContainer
+                                        .withValues(alpha: 0.4),
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(8)),
                                     leading: _PlaylistThumb(
                                         playlistId: p['id'] as String),
                                     title: Text('${p['name'] ?? '?'}',
