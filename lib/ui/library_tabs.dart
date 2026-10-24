@@ -275,6 +275,8 @@ class _FavoritesTabState extends State<FavoritesTab> {
             stats: '${songs.length} liked track${songs.length == 1 ? '' : 's'} · ${fmtDuration(total)}',
             coverUrl: randomCover(player.api, songs, seed: 'local'.hashCode),
             songs: songs,
+            showNumbers: true,
+            pagination: 'paged',
             onPlayAll: () => player.playSongs(songs),
             onDownloadAll: () async {
               final off = context.read<OfflineStore>();

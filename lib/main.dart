@@ -23,7 +23,7 @@ import 'widgets/husky_mascot.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  print('alfarol build-20261023E starting'); // ignore: avoid_print
+  print('alfarol build-20261024A starting'); // ignore: avoid_print
   await windowManager.ensureInitialized();
   await windowManager.waitUntilReadyToShow(
     const WindowOptions(
@@ -941,6 +941,10 @@ class TopBar extends StatelessWidget {
                 cursor: SystemMouseCursors.click,
                 child: PopupMenuButton<String>(
                   tooltip: 'Library source',
+                  style: const ButtonStyle(
+                    mouseCursor: WidgetStatePropertyAll(
+                        SystemMouseCursors.click),
+                  ),
                   child: Chip(
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     labelPadding:
@@ -979,24 +983,32 @@ class TopBar extends StatelessWidget {
                     for (final s in servers.servers)
                       PopupMenuItem(
                         value: s.id,
-                        child: Row(
-                          children: [
-                            if (s.id == servers.currentId)
-                              const Icon(Symbols.check, size: 18),
-                            if (s.id == servers.currentId)
-                              const SizedBox(width: 6),
-                            Expanded(child: Text('${s.name} (${s.username})')),
-                          ],
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: Row(
+                            children: [
+                              if (s.id == servers.currentId)
+                                const Icon(Symbols.check, size: 18),
+                              if (s.id == servers.currentId)
+                                const SizedBox(width: 6),
+                              Expanded(
+                                  child:
+                                      Text('${s.name} (${s.username})')),
+                            ],
+                          ),
                         ),
                       ),
                     const PopupMenuDivider(),
                     const PopupMenuItem(
                       value: '__manage__',
-                      child: Row(children: [
-                        Icon(Symbols.settings, size: 18),
-                        SizedBox(width: 6),
-                        Text('Manage servers…'),
-                      ]),
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: Row(children: [
+                          Icon(Symbols.settings, size: 18),
+                          SizedBox(width: 6),
+                          Text('Manage servers…'),
+                        ]),
+                      ),
                     ),
                   ],
                 ),
@@ -1187,6 +1199,10 @@ class _ManageServersDialogState extends State<ManageServersDialog> {
               ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
+              style: OutlinedButton.styleFrom().copyWith(
+                mouseCursor: const WidgetStatePropertyAll(
+                    SystemMouseCursors.click),
+              ),
               onPressed: () => _edit(context, store, null),
               icon: const Icon(Symbols.add),
               label: const Text('Add server'),
