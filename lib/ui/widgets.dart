@@ -220,18 +220,6 @@ class SongRow extends StatelessWidget {
                 color: starred ? Colors.pinkAccent : null),
             onPressed: api == null ? null : () => player.toggleStar(song),
           ),
-          if (api != null)
-            PopupMenuButton<String>(
-              tooltip: 'More',
-              icon: const Icon(Symbols.more_vert, size: 20),
-              onSelected: (v) {
-                if (v == 'add') showAddToPlaylist(context, song);
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(
-                    value: 'add', child: Text('Add to playlist')),
-              ],
-            ),
         ],
       ),
       onTap: onTap,
@@ -1235,6 +1223,7 @@ class CollectionBanner extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
