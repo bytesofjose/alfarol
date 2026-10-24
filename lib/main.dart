@@ -8,6 +8,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api/subsonic_api.dart';
+import 'mpris.dart';
 import 'player/player_controller.dart';
 import 'offline.dart';
 import 'local.dart';
@@ -63,10 +64,11 @@ void main() async {
   await servers.load();
   final local = LocalStore();
   await local.load();
+  final playerCtl = PlayerController();
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => PlayerController()),
+        ChangeNotifierProvider.value(value: playerCtl),
         ChangeNotifierProvider.value(value: settings),
         ChangeNotifierProvider.value(value: offline),
         ChangeNotifierProvider.value(value: servers),
@@ -75,6 +77,7 @@ void main() async {
       child: const AlfarolApp(),
     ),
   );
+  MprisService(playerCtl).start();
 }
 
 // ignore: unused_element

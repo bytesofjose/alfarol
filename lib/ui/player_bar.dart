@@ -124,12 +124,15 @@ class PlayerBar extends StatelessWidget {
                     tooltip: 'Previous',
                     icon: const Icon(Symbols.skip_previous),
                     onPressed: () => player.prev()),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                      shape: const CircleBorder(),
-                      padding: const EdgeInsets.all(12)),
-                  onPressed: player.toggle,
-                  child: Icon(playing ? Symbols.pause : Symbols.play_arrow),
+                MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                        shape: const CircleBorder(),
+                        padding: const EdgeInsets.all(12)),
+                    onPressed: player.toggle,
+                    child: Icon(playing ? Symbols.pause : Symbols.play_arrow),
+                  ),
                 ),
                 IconButton(
                     mouseCursor: SystemMouseCursors.click,

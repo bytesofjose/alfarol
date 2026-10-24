@@ -241,6 +241,16 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setRepeatMode(int mode) {
+    repeatMode = mode.clamp(0, 2);
+    notifyListeners();
+  }
+
+  void setShuffle(bool v) {
+    shuffle = v;
+    notifyListeners();
+  }
+
   Future<void> toggle() async {
     if (queue.isEmpty && radioLabel == null) return;
     if (_player.state.playing) {
