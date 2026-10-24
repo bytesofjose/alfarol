@@ -22,14 +22,10 @@ import 'ui/collections.dart';
 import 'ui/player_bar.dart';
 import 'widgets/husky_mascot.dart';
 
-const alfarolBuildTag = 'build-20261024M';
+const alfarolBuildTag = 'build-20261024N';
 
 class _SearchIntent extends Intent {
   const _SearchIntent();
-}
-
-class _TogglePlayIntent extends Intent {
-  const _TogglePlayIntent();
 }
 
 void main() async {
@@ -548,7 +544,11 @@ class _ShellState extends State<Shell> {
                   ],
                 ),
               ),
-              const Expanded(child: SettingsPane()),
+              Expanded(
+                  child: SettingsPane(onSearch: (q) {
+                Navigator.of(ctx).pop();
+                _openSearch(q);
+              })),
             ],
           ),
         ),
@@ -585,21 +585,12 @@ class _ShellState extends State<Shell> {
       shortcuts: const {
         SingleActivator(LogicalKeyboardKey.keyF, control: true):
             _SearchIntent(),
-        SingleActivator(LogicalKeyboardKey.space): _TogglePlayIntent(),
       },
       child: Actions(
         actions: {
           _SearchIntent: CallbackAction<_SearchIntent>(
             onInvoke: (_) {
               _openSearch(searchCtl.text.trim());
-              return null;
-            },
-          ),
-          _TogglePlayIntent: CallbackAction<_TogglePlayIntent>(
-            onInvoke: (_) {
-              final focus = FocusManager.instance.primaryFocus;
-              if (focus?.context?.widget is EditableText) return null;
-              context.read<PlayerController>().toggle();
               return null;
             },
           ),
@@ -752,7 +743,7 @@ class _ShellState extends State<Shell> {
       Section.artists => ArtistsTab(onOpenAlbum: _openAlbumInline),
       Section.search => SearchViewPage(
           onOpenSearch: _openSearch, onOpenAlbum: _openAlbumInline),
-      Section.settings => const SettingsPane(),
+      Section.settings => SettingsPane(onSearch: _openSearch),
     };
   }
 }
@@ -1743,7 +1734,9 @@ class Sidebar extends StatelessWidget {
 // ---------- Settings ----------
 
 class SettingsPane extends StatelessWidget {
-  const SettingsPane({super.key});
+  const SettingsPane({super.key, required this.onSearch});
+
+  final void Function(String q)? onSearch;
 
   @override
   Widget build(BuildContext context) {
@@ -1760,14 +1753,14 @@ class SettingsPane extends StatelessWidget {
               Tab(icon: Icon(Symbols.info), text: 'About'),
             ],
           ),
-          const Expanded(
+          Expanded(
             child: TabBarView(
               children: [
-                _PlaybackSettings(),
-                _AppearanceSettings(),
-                _AccountSettings(),
-                _ShortcutsSettings(),
-                _AboutSettings(),
+                const _PlaybackSettings(),
+                const _AppearanceSettings(),
+                const _AccountSettings(),
+                _ShortcutsSettings(onSearch: onSearch),
+                const _AboutSettings(),
               ],
             ),
           ),
@@ -1778,23 +1771,22 @@ class SettingsPane extends StatelessWidget {
 }
 
 class _ShortcutsSettings extends StatelessWidget {
-  const _ShortcutsSettings();
+  const _ShortcutsSettings({required this.onSearch});
+
+  final void Function(String q)? onSearch;
 
   @override
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.all(16),
-      children: const [
+      children: [
         ListTile(
-          leading: Icon(Symbols.search),
-          title: Text('Global search'),
-          trailing: Text('Ctrl+F'),
-        ),
-        ListTile(
-          leading: Icon(Symbols.play_arrow),
-          title: Text('Play / pause'),
-          subtitle: Text('Not while typing'),
-          trailing: Text('Space'),
+          mouseCursor: SystemMouseCursors.click,
+          leading: const Icon(Symbols.search),
+          title: const Text('Global search'),
+          subtitle: const Text('Tap to open'),
+          trailing: const Text('Ctrl+F'),
+          onTap: onSearch == null ? null : () => onSearch!(''),
         ),
       ],
     );
