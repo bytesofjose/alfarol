@@ -173,6 +173,7 @@ class SettingsStore extends ChangeNotifier {
   static const _kGlassOpacity = 'alfarol.glassOpacity';
   static const _kGlassBlur = 'alfarol.glassBlur';
   static const _kBarStyle = 'alfarol.barStyle';
+  static const _kSidebarWidth = 'alfarol.sidebarWidth';
   static const _kBadgeSolid = 'alfarol.badgeSolid';
   static const _kBadgeShimmer = 'alfarol.badgeShimmer';
   static const _kBadgePlaybar = 'alfarol.badgePlaybar';
@@ -187,6 +188,7 @@ class SettingsStore extends ChangeNotifier {
   double glassOpacity = 0.7;
   double glassBlur = 12.0;
   String barStyle = 'classic';
+  double sidebarWidth = 250;
   bool badgeSolid = false;
   bool badgeShimmer = true;
   bool badgePlaybar = true;
@@ -211,6 +213,7 @@ class SettingsStore extends ChangeNotifier {
     glassOpacity = prefs.getDouble(_kGlassOpacity) ?? 0.7;
     glassBlur = prefs.getDouble(_kGlassBlur) ?? 12.0;
     barStyle = prefs.getString(_kBarStyle) ?? 'classic';
+    sidebarWidth = (prefs.getDouble(_kSidebarWidth) ?? 250).clamp(160.0, 420.0);
     badgeSolid = prefs.getBool(_kBadgeSolid) ?? false;
     badgeShimmer = prefs.getBool(_kBadgeShimmer) ?? true;
     badgePlaybar = prefs.getBool(_kBadgePlaybar) ?? true;
@@ -266,6 +269,13 @@ class SettingsStore extends ChangeNotifier {
     await prefs.setBool(_kGlass, glass);
     await prefs.setDouble(_kGlassOpacity, glassOpacity);
     await prefs.setDouble(_kGlassBlur, glassBlur);
+  }
+
+  Future<void> setSidebarWidth(double v) async {
+    sidebarWidth = v.clamp(160.0, 420.0);
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(_kSidebarWidth, sidebarWidth);
   }
 
   Future<void> setBarStyle(String v) async {

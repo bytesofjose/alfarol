@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:window_manager/window_manager.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,7 +22,15 @@ import 'ui/collections.dart';
 import 'ui/player_bar.dart';
 import 'widgets/husky_mascot.dart';
 
-const alfarolBuildTag = 'build-20261024L';
+const alfarolBuildTag = 'build-20261024M';
+
+class _SearchIntent extends Intent {
+  const _SearchIntent();
+}
+
+class _TogglePlayIntent extends Intent {
+  const _TogglePlayIntent();
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -337,6 +346,7 @@ class _ShellState extends State<Shell> {
   final searchCtl = TextEditingController();
   bool playlistsOpen = true;
   bool _forceExpanded = false;
+  bool _forceCollapsed = false;
   Map<String, dynamic>? _openPlaylist;
   Map<String, dynamic>? _openAlbum;
   Future<List<Map<String, dynamic>>>? _playlistsFuture;
@@ -555,7 +565,8 @@ class _ShellState extends State<Shell> {
         if (mounted && _forceExpanded) setState(() => _forceExpanded = false);
       });
     }
-    final sidebarCollapsed = w < 1100 && !_forceExpanded;
+    final sidebarCollapsed =
+        (w < 1100 || _forceCollapsed) && !_forceExpanded;
     final store = context.watch<SettingsStore>();
     final glassDecor = store.glass
         ? BoxDecoration(
@@ -570,7 +581,30 @@ class _ShellState extends State<Shell> {
             ),
           )
         : null;
-    return Scaffold(
+    return Shortcuts(
+      shortcuts: const {
+        SingleActivator(LogicalKeyboardKey.keyF, control: true):
+            _SearchIntent(),
+        SingleActivator(LogicalKeyboardKey.space): _TogglePlayIntent(),
+      },
+      child: Actions(
+        actions: {
+          _SearchIntent: CallbackAction<_SearchIntent>(
+            onInvoke: (_) {
+              _openSearch(searchCtl.text.trim());
+              return null;
+            },
+          ),
+          _TogglePlayIntent: CallbackAction<_TogglePlayIntent>(
+            onInvoke: (_) {
+              final focus = FocusManager.instance.primaryFocus;
+              if (focus?.context?.widget is EditableText) return null;
+              context.read<PlayerController>().toggle();
+              return null;
+            },
+          ),
+        },
+        child: Scaffold(
       backgroundColor: store.glass ? Colors.transparent : null,
       body: Container(
         decoration: glassDecor,
@@ -581,7 +615,14 @@ class _ShellState extends State<Shell> {
               Sidebar(
                 section: section,
                 collapsed: sidebarCollapsed,
-                onFold: () => setState(() => _forceExpanded = true),
+                onFold: () => setState(() {
+                  _forceExpanded = true;
+                  _forceCollapsed = false;
+                }),
+                onCollapse: () => setState(() {
+                  _forceCollapsed = true;
+                  _forceExpanded = false;
+                }),
                 playlistsFuture: _playlistsFuture,
                 playlistsOpen: playlistsOpen,
                 onTogglePlaylists: () =>
@@ -594,21 +635,21 @@ class _ShellState extends State<Shell> {
                 }),
                 openPlaylistId: _openPlaylist?['id'] as String?,
                 onPlaylistsChanged: _reloadPlaylists,
-                searchCtl: searchCtl,
-                onSearch: _openSearch,
-                onBack: _goBack,
-                onForward: _goForward,
-                canBack: _hi > 0,
-                canForward: _hi < _history.length - 1,
               ),
-            Expanded(
-              child: Column(
-                children: [
-                  TopBar(
-                    onSettings: openSettings,
-                    onSwitchServer: _switchServer,
-                    nowPlaying: _nowPlaying,
-                  ),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        TopBar(
+                          onSettings: openSettings,
+                          onSwitchServer: _switchServer,
+                          nowPlaying: _nowPlaying,
+                          searchCtl: searchCtl,
+                          onSearch: _openSearch,
+                          canBack: _hi > 0,
+                          canForward: _hi < _history.length - 1,
+                          onBack: _goBack,
+                          onForward: _goForward,
+                        ),
                   Expanded(
                     child: Container(
                       color: Theme.of(context).colorScheme.surfaceContainerLow,
@@ -674,8 +715,10 @@ class _ShellState extends State<Shell> {
               ),
             ),
           ],
-        ),
+        )
       ),
+    )
+    )
     );
   }
 
@@ -953,21 +996,28 @@ class TopBar extends StatelessWidget {
     required this.onSettings,
     required this.onSwitchServer,
     this.nowPlaying = const [],
+    required this.searchCtl,
+    required this.onSearch,
+    required this.canBack,
+    required this.canForward,
+    required this.onBack,
+    required this.onForward,
   });
 
   final VoidCallback onSettings;
   final Future<void> Function(ServerProfile p) onSwitchServer;
   final List<Map<String, dynamic>> nowPlaying;
+  final TextEditingController searchCtl;
+  final void Function(String q) onSearch;
+  final bool canBack;
+  final bool canForward;
+  final VoidCallback onBack;
+  final VoidCallback onForward;
 
   @override
   Widget build(BuildContext context) {
     final servers = context.watch<ServerStore>();
-    final player = context.watch<PlayerController>();
     final current = servers.current;
-    final song = player.currentSong;
-    final nowStr = song != null
-        ? '${song['title'] ?? '?'} — ${song['artist'] ?? ''}'
-        : (player.radioLabel ?? '');
     return DragToMoveArea(
       child: Container(
         height: 38,
@@ -985,34 +1035,44 @@ class TopBar extends StatelessWidget {
             return Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: nowStr.isEmpty
-                        ? const SizedBox.shrink()
-                        : Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Symbols.music_note,
-                                  size: 14,
-                                  color:
-                                      Theme.of(context).colorScheme.primary),
-                              SizedBox(width: gap),
-                              Flexible(
-                                child: Text(
-                                    compact
-                                        ? '${song?['title'] ?? player.radioLabel ?? ''}'
-                                        : nowStr,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600)),
-                              ),
-                            ],
-                          ),
+                IconButton(
+                  style: btnStyle,
+                  mouseCursor: SystemMouseCursors.click,
+                  tooltip: 'Back',
+                  icon: Icon(Symbols.arrow_back, size: iconSize),
+                  onPressed: canBack ? onBack : null,
+                ),
+                IconButton(
+                  style: btnStyle,
+                  mouseCursor: SystemMouseCursors.click,
+                  tooltip: 'Forward',
+                  icon: Icon(Symbols.arrow_forward, size: iconSize),
+                  onPressed: canForward ? onForward : null,
+                ),
+                SizedBox(
+                  width: compact ? 160 : 240,
+                  child: TextField(
+                    controller: searchCtl,
+                    mouseCursor: SystemMouseCursors.text,
+                    decoration: InputDecoration(
+                      hintText: 'Search (Ctrl+F)',
+                      prefixIcon:
+                          const Icon(Symbols.search, size: 20),
+                      filled: true,
+                      fillColor:
+                          Theme.of(context).colorScheme.surface,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding:
+                          const EdgeInsets.symmetric(vertical: 6),
+                      isDense: true,
+                    ),
+                    onSubmitted: onSearch,
                   ),
                 ),
+                const Spacer(),
             if (nowPlaying.isNotEmpty) ...[
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: gap),
@@ -1457,17 +1517,13 @@ class Sidebar extends StatelessWidget {
     required this.onPlaylist,
     this.openPlaylistId,
     required this.onPlaylistsChanged,
-    required this.searchCtl,
-    required this.onSearch,
-    required this.onBack,
-    required this.onForward,
-    required this.canBack,
-    required this.canForward,
+    required this.onCollapse,
   });
 
   final Section section;
   final bool collapsed;
   final VoidCallback onFold;
+  final VoidCallback onCollapse;
   final Future<List<Map<String, dynamic>>>? playlistsFuture;
   final bool playlistsOpen;
   final VoidCallback onTogglePlaylists;
@@ -1475,12 +1531,6 @@ class Sidebar extends StatelessWidget {
   final void Function(Map<String, dynamic> p) onPlaylist;
   final String? openPlaylistId;
   final VoidCallback onPlaylistsChanged;
-  final TextEditingController searchCtl;
-  final void Function(String q) onSearch;
-  final VoidCallback onBack;
-  final VoidCallback onForward;
-  final bool canBack;
-  final bool canForward;
 
   @override
   Widget build(BuildContext context) {
@@ -1507,63 +1557,32 @@ class Sidebar extends StatelessWidget {
           icon: Icon(icon),
           onPressed: () => onSection(s),
         );
-    return SizedBox(
-      width: collapsed ? 64 : 250,
-      child: Column(
-        children: [
-          Container(
-            color: Theme.of(context).colorScheme.surface,
-            decoration: BoxDecoration(
-              border: Border(
-                  bottom: BorderSide(color: Theme.of(context).dividerColor)),
-            ),
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-            child: collapsed
-                ? IconButton(
-                    mouseCursor: SystemMouseCursors.click,
-                    tooltip: 'Search',
-                    icon: const Icon(Symbols.search),
-                    onPressed: () => onSearch(searchCtl.text.trim()),
-                  )
-                : Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: searchCtl,
-                          mouseCursor: SystemMouseCursors.text,
-                          decoration: InputDecoration(
-                            hintText: 'Search',
-                            prefixIcon: const Icon(Symbols.search, size: 20),
-                            filled: true,
-                            fillColor:
-                                Theme.of(context).colorScheme.surface,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(16),
-                              borderSide: BorderSide.none,
-                            ),
-                            contentPadding:
-                                const EdgeInsets.symmetric(vertical: 6),
-                            isDense: true,
-                          ),
-                          onTap: () => onSearch(searchCtl.text.trim()),
-                          onSubmitted: onSearch,
-                        ),
-                      ),
-                      IconButton(
-                        mouseCursor: SystemMouseCursors.click,
-                        tooltip: 'Back',
-                        icon: const Icon(Symbols.arrow_back),
-                        onPressed: canBack ? onBack : null,
-                      ),
-                      IconButton(
-                        mouseCursor: SystemMouseCursors.click,
-                        tooltip: 'Forward',
-                        icon: const Icon(Symbols.arrow_forward),
-                        onPressed: canForward ? onForward : null,
-                      ),
-                    ],
-                  ),
-          ),
+    return Stack(
+      children: [
+        SizedBox(
+          width: collapsed
+              ? 64
+              : context.watch<SettingsStore>().sidebarWidth,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+                child: Row(
+                  children: [
+                    const Spacer(),
+                    IconButton(
+                      mouseCursor: SystemMouseCursors.click,
+                      tooltip: collapsed
+                          ? 'Expand sidebar'
+                          : 'Collapse sidebar',
+                      icon: Icon(collapsed
+                          ? Symbols.menu_open
+                          : Symbols.menu),
+                      onPressed: collapsed ? onFold : onCollapse,
+                    ),
+                  ],
+                ),
+              ),
           Expanded(
             child: collapsed
                 ? ListView(
@@ -1694,10 +1713,30 @@ class Sidebar extends StatelessWidget {
                         ),
                     ],
                   ),
+              ),
+            ],
           ),
-        ],
-      ),
-    );
+          ),
+          if (!collapsed)
+            Positioned(
+              right: 0,
+              top: 0,
+              bottom: 0,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.resizeColumn,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragUpdate: (d) {
+                    final store = context.read<SettingsStore>();
+                    store.setSidebarWidth(
+                        store.sidebarWidth + d.delta.dx);
+                  },
+                  child: const SizedBox(width: 8),
+                ),
+              ),
+            ),
+        ]
+      );
   }
 }
 
@@ -1709,7 +1748,7 @@ class SettingsPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Column(
         children: [
           const TabBar(
@@ -1717,6 +1756,7 @@ class SettingsPane extends StatelessWidget {
               Tab(icon: Icon(Symbols.tune), text: 'Playback'),
               Tab(icon: Icon(Symbols.palette), text: 'Appearance'),
               Tab(icon: Icon(Symbols.manage_accounts), text: 'Account'),
+              Tab(icon: Icon(Symbols.keyboard), text: 'Shortcuts'),
               Tab(icon: Icon(Symbols.info), text: 'About'),
             ],
           ),
@@ -1726,12 +1766,37 @@ class SettingsPane extends StatelessWidget {
                 _PlaybackSettings(),
                 _AppearanceSettings(),
                 _AccountSettings(),
+                _ShortcutsSettings(),
                 _AboutSettings(),
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ShortcutsSettings extends StatelessWidget {
+  const _ShortcutsSettings();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: const [
+        ListTile(
+          leading: Icon(Symbols.search),
+          title: Text('Global search'),
+          trailing: Text('Ctrl+F'),
+        ),
+        ListTile(
+          leading: Icon(Symbols.play_arrow),
+          title: Text('Play / pause'),
+          subtitle: Text('Not while typing'),
+          trailing: Text('Space'),
+        ),
+      ],
     );
   }
 }

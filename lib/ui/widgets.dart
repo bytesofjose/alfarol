@@ -382,6 +382,8 @@ class SongRow extends StatelessWidget {
           : () => showSongMenu(context,
               song: song, onOpenAlbum: onOpenAlbum),
       child: ListTile(
+      hoverColor:
+          Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
       selected: isCurrent,
       leading: api == null
           ? null
@@ -1206,15 +1208,14 @@ class _SongTableState extends State<SongTable> {
             onPressed: api == null ? null : () => player.toggleStar(s),
           );
         case 'more':
-          return PopupMenuButton<String>(
-            tooltip: 'More',
+          return IconButton(
+            mouseCursor: SystemMouseCursors.click,
+            tooltip: 'More options',
             icon: const Icon(Symbols.more_vert, size: 20),
-            onSelected: (v) {
-              if (v == 'add') showAddToPlaylist(context, s);
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'add', child: Text('Add to playlist')),
-            ],
+            onPressed: api == null
+                ? null
+                : () => showSongMenu(context,
+                    song: s, onOpenAlbum: widget.onOpenAlbum),
           );
         default:
           return const SizedBox.shrink();
@@ -1228,7 +1229,9 @@ class _SongTableState extends State<SongTable> {
               song: s, onOpenAlbum: widget.onOpenAlbum),
       child: InkWell(
       mouseCursor: SystemMouseCursors.click,
-      hoverColor: cfg.hoverHighlight ? null : Colors.transparent,
+      hoverColor: cfg.hoverHighlight
+          ? null
+          : Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
       onTap: () => widget.onPlay(visible, visible.indexOf(s)),
       child: Container(
         decoration: BoxDecoration(
@@ -1317,6 +1320,8 @@ class _SongTableState extends State<SongTable> {
           child: InkWell(
           mouseCursor: SystemMouseCursors.click,
           borderRadius: BorderRadius.circular(12),
+          hoverColor:
+              Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
           onTap: () => widget.onPlay(visible, i),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

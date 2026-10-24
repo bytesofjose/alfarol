@@ -5,6 +5,7 @@ import 'dart:math' show sin;
 import 'dart:ui';
 import 'package:palette_generator/palette_generator.dart';
 import '../player/player_controller.dart';
+import 'lyrics.dart';
 import 'widgets.dart';
 import '../widgets/husky_mascot.dart';
 
@@ -335,12 +336,36 @@ class _CinemaLyricsState extends State<_CinemaLyrics> {
   bool _follow = true;
   int _line = -1;
   String? _songId;
-  Future<String>? _lyrFuture;
+  Future<LyricsData>? _lyrFuture;
 
   @override
   void dispose() {
     _scroll.dispose();
     super.dispose();
+  }
+
+  int _currentLine(LyricsData data, Duration pos, Duration dur) {
+    final lines = data.lines;
+    if (lines.isEmpty) return 0;
+    if (data.synced) {
+      var lo = 0;
+      var hi = lines.length - 1;
+      var best = 0;
+      while (lo <= hi) {
+        final mid = (lo + hi) >> 1;
+        if (lines[mid].at <= pos) {
+          best = mid;
+          lo = mid + 1;
+        } else {
+          hi = mid - 1;
+        }
+      }
+      return best;
+    }
+    final frac = dur.inMilliseconds <= 0
+        ? 0.0
+        : (pos.inMilliseconds / dur.inMilliseconds).clamp(0.0, 1.0);
+    return (frac * lines.length).floor().clamp(0, lines.length - 1);
   }
 
   void _maybeJump(int line, int count) {
@@ -361,16 +386,17 @@ class _CinemaLyricsState extends State<_CinemaLyrics> {
     final api = player.api;
     final song = player.currentSong;
     final id = song?['id']?.toString();
-    if (api == null || id == null) {
+    if (api == null || id == null || song == null) {
       return const Center(child: Text('Nothing playing'));
     }
+    final track = song;
     if (id != _songId) {
       _songId = id;
       _line = -1;
       _follow = true;
-      _lyrFuture = api.getLyrics(id);
+      _lyrFuture = fetchLyrics(api, track);
     }
-    return FutureBuilder<String>(
+    return FutureBuilder<LyricsData>(
       future: _lyrFuture,
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
@@ -385,30 +411,27 @@ class _CinemaLyricsState extends State<_CinemaLyrics> {
                 const SizedBox(height: 8),
                 OutlinedButton(
                   onPressed: () => setState(
-                      () => _lyrFuture = api.getLyrics(id)),
+                      () => _lyrFuture = fetchLyrics(api, track)),
                   child: const Text('Retry'),
                 ),
               ],
             ),
           );
         }
-        final lines = (snap.data ?? '')
-            .split('\n')
-            .map((l) => l.trim())
-            .where((l) => l.isNotEmpty)
-            .toList();
+        final data = snap.data ?? const LyricsData([], false);
+        final lines = data.lines;
         if (lines.isEmpty) {
           return Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('${song!['title'] ?? 'This track'}',
+                Text('${track['title'] ?? 'This track'}',
                     style: const TextStyle(fontWeight: FontWeight.bold)),
-                const Text('No lyrics on the server for this track.'),
+                const Text('No lyrics found (server + LRCLIB).'),
                 const SizedBox(height: 8),
                 OutlinedButton(
                   onPressed: () => setState(
-                      () => _lyrFuture = api.getLyrics(id)),
+                      () => _lyrFuture = fetchLyrics(api, track)),
                   child: const Text('Retry'),
                 ),
               ],
@@ -422,11 +445,7 @@ class _CinemaLyricsState extends State<_CinemaLyrics> {
             builder: (context, durSnap) {
               final pos = posSnap.data ?? Duration.zero;
               final dur = durSnap.data ?? Duration.zero;
-              final frac = dur.inMilliseconds <= 0
-                  ? 0.0
-                  : (pos.inMilliseconds / dur.inMilliseconds).clamp(0.0, 1.0);
-              final line =
-                  (frac * lines.length).floor().clamp(0, lines.length - 1);
+              final line = _currentLine(data, pos, dur);
               _maybeJump(line, lines.length);
               return Column(
                 children: [
@@ -436,6 +455,18 @@ class _CinemaLyricsState extends State<_CinemaLyrics> {
                       children: [
                         Text('${fmtDuration(pos)} / ${fmtDuration(dur)}',
                             style: Theme.of(context).textTheme.bodySmall),
+                        if (data.synced)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: Text('synced',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary)),
+                          ),
                         const Spacer(),
                         TextButton.icon(
                           onPressed: () {
@@ -469,22 +500,24 @@ class _CinemaLyricsState extends State<_CinemaLyrics> {
                         itemCount: lines.length,
                         itemBuilder: (_, i) {
                           final current = i == line;
+                          final target = data.synced
+                              ? lines[i].at
+                              : (dur.inMilliseconds > 0
+                                  ? Duration(
+                                      milliseconds: ((i / lines.length) *
+                                              dur.inMilliseconds)
+                                          .toInt())
+                                  : null);
                           return InkWell(
                             mouseCursor: SystemMouseCursors.click,
-                            onTap: () {
-                              if (dur.inMilliseconds > 0) {
-                                player.seek(Duration(
-                                    milliseconds:
-                                        ((i / lines.length) *
-                                                dur.inMilliseconds)
-                                            .toInt()));
-                              }
-                            },
+                            onTap: target == null
+                                ? null
+                                : () => player.seek(target),
                             child: Padding(
                               padding:
                                   const EdgeInsets.symmetric(vertical: 4),
                               child: Text(
-                                lines[i],
+                                lines[i].text,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -515,8 +548,30 @@ class _CinemaLyricsState extends State<_CinemaLyrics> {
   }
 }
 
-class _CinemaVisual extends StatelessWidget {
+class _CinemaVisual extends StatefulWidget {
   const _CinemaVisual();
+
+  @override
+  State<_CinemaVisual> createState() => _CinemaVisualState();
+}
+
+class _CinemaVisualState extends State<_CinemaVisual>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _clock;
+
+  @override
+  void initState() {
+    super.initState();
+    _clock = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 1600))
+      ..repeat();
+  }
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -525,45 +580,52 @@ class _CinemaVisual extends StatelessWidget {
     if (player.currentSong == null && player.radioLabel == null) {
       return const Center(child: Text('Nothing playing'));
     }
+    final songId = player.currentSong?['id']?.hashCode ?? 0;
+    if (player.stateLabel == 'playing') {
+      if (!_clock.isAnimating) _clock.repeat();
+    } else {
+      if (_clock.isAnimating) _clock.stop();
+    }
     return StreamBuilder<Duration>(
       stream: player.positionStream,
       builder: (context, snap) {
         final ms = (snap.data ?? Duration.zero).inMilliseconds.toDouble();
-        final live = player.stateLabel == 'playing';
-        return Center(
-          child: SizedBox(
-            height: 220,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (var i = 0; i < 48; i++)
-                    Expanded(
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 2),
-                        height: live
-                            ? 10 +
+        return AnimatedBuilder(
+          animation: _clock,
+          builder: (context, _) {
+            final t = _clock.value * 6.28318 + ms / 900 + songId % 7;
+            return Center(
+              child: SizedBox(
+                height: 220,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      for (var i = 0; i < 48; i++)
+                        Expanded(
+                          child: Container(
+                            margin:
+                                const EdgeInsets.symmetric(horizontal: 2),
+                            height: 10 +
                                 200 *
-                                    (sin(i * 0.9 +
-                                                    ms /
-                                                        340 *
-                                                        (1 + (i % 7) * 0.35))
-                                                .abs() *
+                                    (sin(t * (1 + (i % 7) * 0.35) + i * 0.9)
+                                            .abs() *
                                         (0.35 + (i % 5) * 0.16))
-                                        .clamp(0.0, 1.0)
-                            : 10.0,
-                        decoration: BoxDecoration(
-                          color: color.withValues(
-                              alpha: 0.35 + (i % 8) * 0.08),
-                          borderRadius: BorderRadius.circular(3),
+                                        .clamp(0.0, 1.0),
+                            decoration: BoxDecoration(
+                              color: color.withValues(
+                                  alpha: 0.35 + (i % 8) * 0.08),
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                ],
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
+            );
+          },
         );
       },
     );
