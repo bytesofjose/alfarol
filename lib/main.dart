@@ -497,13 +497,7 @@ class _ShellState extends State<Shell> {
         child: Column(
           children: [
             TopBar(
-              searchCtl: searchCtl,
-              onSearch: _openSearch,
               onSettings: openSettings,
-              canBack: _hi > 0,
-              canForward: _hi < _history.length - 1,
-              onBack: _goBack,
-              onForward: _goForward,
               onSwitchServer: _switchServer,
               nowPlaying: _nowPlaying,
             ),
@@ -522,6 +516,12 @@ class _ShellState extends State<Shell> {
                       onPlaylist: (p) => Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => PlaylistPage(playlist: p))),
                       onPlaylistsChanged: _reloadPlaylists,
+                      searchCtl: searchCtl,
+                      onSearch: _openSearch,
+                      onBack: _goBack,
+                      onForward: _goForward,
+                      canBack: _hi > 0,
+                      canForward: _hi < _history.length - 1,
                     ),
                   Expanded(
                     child: KeyedSubtree(
@@ -575,31 +575,24 @@ class _ShellState extends State<Shell> {
 class TopBar extends StatelessWidget {
   const TopBar({
     super.key,
-    required this.searchCtl,
-    required this.onSearch,
     required this.onSettings,
-    required this.canBack,
-    required this.canForward,
-    required this.onBack,
-    required this.onForward,
     required this.onSwitchServer,
     this.nowPlaying = const [],
   });
 
-  final TextEditingController searchCtl;
-  final void Function(String q) onSearch;
   final VoidCallback onSettings;
-  final bool canBack;
-  final bool canForward;
-  final VoidCallback onBack;
-  final VoidCallback onForward;
   final Future<void> Function(ServerProfile p) onSwitchServer;
   final List<Map<String, dynamic>> nowPlaying;
 
   @override
   Widget build(BuildContext context) {
     final servers = context.watch<ServerStore>();
+    final player = context.watch<PlayerController>();
     final current = servers.current;
+    final song = player.currentSong;
+    final nowStr = song != null
+        ? '${song['title'] ?? '?'} — ${song['artist'] ?? ''}'
+        : (player.radioLabel ?? '');
     return DragToMoveArea(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
@@ -610,38 +603,30 @@ class TopBar extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-          IconButton(
-            mouseCursor: SystemMouseCursors.click,
-            tooltip: 'Back',
-            icon: const Icon(Symbols.arrow_back),
-            onPressed: canBack ? onBack : null,
-          ),
-          IconButton(
-            mouseCursor: SystemMouseCursors.click,
-            tooltip: 'Forward',
-            icon: const Icon(Symbols.arrow_forward),
-            onPressed: canForward ? onForward : null,
-          ),
-          const SizedBox(width: 4),
-          SizedBox(
-            width: 300,
-            child: TextField(
-              controller: searchCtl,
-              mouseCursor: SystemMouseCursors.text,
-              decoration: InputDecoration(
-                hintText: 'Songs, artists and more',
-                prefixIcon: const Icon(Symbols.search),
-                filled: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 8),
-              ),
-              onSubmitted: onSearch,
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: nowStr.isEmpty
+                  ? const SizedBox.shrink()
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Symbols.music_note,
+                            size: 16,
+                            color:
+                                Theme.of(context).colorScheme.primary),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(nowStr,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w600)),
+                        ),
+                      ],
+                    ),
             ),
           ),
-          const Spacer(),
           if (nowPlaying.isNotEmpty) ...[
             MouseRegion(
               cursor: SystemMouseCursors.click,
@@ -1010,6 +995,12 @@ class Sidebar extends StatelessWidget {
     required this.onSection,
     required this.onPlaylist,
     required this.onPlaylistsChanged,
+    required this.searchCtl,
+    required this.onSearch,
+    required this.onBack,
+    required this.onForward,
+    required this.canBack,
+    required this.canForward,
   });
 
   final Section section;
@@ -1021,6 +1012,12 @@ class Sidebar extends StatelessWidget {
   final void Function(Section s) onSection;
   final void Function(Map<String, dynamic> p) onPlaylist;
   final VoidCallback onPlaylistsChanged;
+  final TextEditingController searchCtl;
+  final void Function(String q) onSearch;
+  final VoidCallback onBack;
+  final VoidCallback onForward;
+  final bool canBack;
+  final bool canForward;
 
   @override
   Widget build(BuildContext context) {
@@ -1051,6 +1048,51 @@ class Sidebar extends StatelessWidget {
       ),
       child: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+            child: collapsed
+                ? IconButton(
+                    mouseCursor: SystemMouseCursors.click,
+                    tooltip: 'Search',
+                    icon: const Icon(Symbols.search),
+                    onPressed: onFold,
+                  )
+                : Row(
+                    children: [
+                      IconButton(
+                        mouseCursor: SystemMouseCursors.click,
+                        tooltip: 'Back',
+                        icon: const Icon(Symbols.arrow_back),
+                        onPressed: onBack,
+                      ),
+                      IconButton(
+                        mouseCursor: SystemMouseCursors.click,
+                        tooltip: 'Forward',
+                        icon: const Icon(Symbols.arrow_forward),
+                        onPressed: onForward,
+                      ),
+                      Expanded(
+                        child: TextField(
+                          controller: searchCtl,
+                          mouseCursor: SystemMouseCursors.text,
+                          decoration: InputDecoration(
+                            hintText: 'Search',
+                            prefixIcon: const Icon(Symbols.search, size: 20),
+                            filled: true,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide.none,
+                            ),
+                            contentPadding:
+                                const EdgeInsets.symmetric(vertical: 6),
+                            isDense: true,
+                          ),
+                          onSubmitted: onSearch,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
           Padding(
             padding: const EdgeInsets.all(8),
             child: Row(
