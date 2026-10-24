@@ -381,39 +381,8 @@ class _ShellState extends State<Shell> {
 
   void _reloadPlaylists() {
     _playlistsFuture = context.read<PlayerController>().api!.getPlaylists();
-    _plSongs.clear();
+    _PlaylistThumb.invalidate();
     setState(() {});
-  }
-
-  final Map<String, Future<List<Map<String, dynamic>>>> _plSongs = {};
-
-  Future<List<Map<String, dynamic>>> _playlistSongs(String id) {
-    return _plSongs.putIfAbsent(id, () async {
-      try {
-        final pl =
-            await context.read<PlayerController>().api!.getPlaylist(id);
-        return ((pl['entry'] as List?) ?? [])
-            .cast<Map<String, dynamic>>();
-      } catch (_) {
-        return <Map<String, dynamic>>[];
-      }
-    });
-  }
-
-  Widget _playlistThumb(Map<String, dynamic> p) {
-    final api = context.read<PlayerController>().api;
-    if (api == null) return const Icon(Symbols.playlist_play, size: 20);
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _playlistSongs(p['id'] as String),
-      builder: (context, snap) {
-        final url = randomCover(api, snap.data ?? [],
-            seed: '${p['id']}'.hashCode);
-        if (url == null) {
-          return const Icon(Symbols.playlist_play, size: 20);
-        }
-        return Cover(url: url, size: 32, radius: 6);
-      },
-    );
   }
 
   void _goSection(Section s) {
@@ -896,6 +865,55 @@ class _ManageServersDialogState extends State<ManageServersDialog> {
   }
 }
 
+class _PlaylistThumb extends StatefulWidget {
+  const _PlaylistThumb({required this.playlistId});
+
+  final String playlistId;
+
+  static final Map<String, Future<List<Map<String, dynamic>>>> _cache = {};
+
+  static void invalidate() => _cache.clear();
+
+  @override
+  State<_PlaylistThumb> createState() => _PlaylistThumbState();
+}
+
+class _PlaylistThumbState extends State<_PlaylistThumb> {
+  late Future<List<Map<String, dynamic>>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _PlaylistThumb._cache.putIfAbsent(widget.playlistId, () async {
+      try {
+        final api = context.read<PlayerController>().api!;
+        final pl = await api.getPlaylist(widget.playlistId);
+        return ((pl['entry'] as List?) ?? [])
+            .cast<Map<String, dynamic>>();
+      } catch (_) {
+        return <Map<String, dynamic>>[];
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final api = context.watch<PlayerController>().api;
+    if (api == null) return const Icon(Symbols.playlist_play, size: 20);
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _future,
+      builder: (context, snap) {
+        final url = randomCover(api, snap.data ?? [],
+            seed: widget.playlistId.hashCode);
+        if (url == null) {
+          return const Icon(Symbols.playlist_play, size: 20);
+        }
+        return Cover(url: url, size: 32, radius: 6);
+      },
+    );
+  }
+}
+
 class Sidebar extends StatelessWidget {
   const Sidebar({
     super.key,
@@ -1067,7 +1085,8 @@ class Sidebar extends StatelessWidget {
                   ListTile(
                     mouseCursor: SystemMouseCursors.click,
                     dense: true,
-                    leading: _playlistThumb(p),
+                    leading: _PlaylistThumb(
+                        playlistId: p['id'] as String),
                                     title: Text('${p['name'] ?? '?'}',
                                         maxLines: 1, overflow: TextOverflow.ellipsis),
                                     onTap: () => onPlaylist(p),
