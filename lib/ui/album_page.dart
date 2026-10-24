@@ -47,7 +47,8 @@ class _AlbumPageState extends State<AlbumPage> {
                 title: '${widget.album['name'] ?? widget.album['title'] ?? 'Album'}',
                 stats:
                     '${widget.album['artist'] ?? ''} · ${songs.length} tracks · ${fmtDuration(total)}',
-                coverUrl: randomCover(api, songs),
+                coverUrl: randomCover(api, songs,
+                    seed: 'album:${widget.album['id']}'.hashCode),
                 onPlayAll: songs.isEmpty ? null : () => player.playSongs(songs),
                 onDownloadAll: songs.isEmpty
                     ? null

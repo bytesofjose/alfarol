@@ -144,7 +144,8 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> setVolume(double v) async {
     volume = v.clamp(0.0, 1.0);
-    await _player.setVolume(volume);
+    // media_kit/mpv volume scale is 0..100, ours is 0..1.
+    await _player.setVolume(volume * 100);
     notifyListeners();
   }
 
