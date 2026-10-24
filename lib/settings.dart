@@ -3,40 +3,57 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AppThemeDef {
-  const AppThemeDef(this.id, this.label, this.seed, this.dark);
+  const AppThemeDef(this.id, this.label, this.seed, this.dark, this.bg);
 
   final String id;
   final String label;
   final Color seed;
   final bool dark;
+  final Color bg;
+}
+
+ColorScheme schemeFor(AppThemeDef t, Brightness b) {
+  final s = ColorScheme.fromSeed(seedColor: t.seed, brightness: b);
+  final native =
+      (b == Brightness.dark && t.dark) || (b == Brightness.light && !t.dark);
+  if (!native) return s;
+  final on = s.onSurface;
+  return s.copyWith(
+    surface: t.bg,
+    surfaceContainerLowest: Color.lerp(t.bg, on, 0.02),
+    surfaceContainerLow: Color.lerp(t.bg, on, 0.05),
+    surfaceContainer: Color.lerp(t.bg, on, 0.08),
+    surfaceContainerHigh: Color.lerp(t.bg, on, 0.11),
+    surfaceContainerHighest: Color.lerp(t.bg, on, 0.15),
+  );
 }
 
 const appThemes = [
-  AppThemeDef('husky', 'Husky', Color(0xFF7FA8C9), true),
-  AppThemeDef('midnight', 'Midnight', Color(0xFF5B5BD6), true),
-  AppThemeDef('forest', 'Forest', Color(0xFF3E7C4F), true),
-  AppThemeDef('sunset', 'Sunset', Color(0xFFE07840), true),
-  AppThemeDef('rose', 'Rose', Color(0xFFE0508A), true),
-  AppThemeDef('paper', 'Paper', Color(0xFF5B6B7A), false),
-  AppThemeDef('adwaita-dark', 'Adwaita Dark', Color(0xFF3584E4), true),
-  AppThemeDef('ayu', 'Ayu', Color(0xFFFF9940), true),
-  AppThemeDef('base16', 'Base16 Default', Color(0xFF6FB3D8), true),
-  AppThemeDef('breeze-dark', 'Breeze Dark', Color(0xFF3DAEE9), true),
-  AppThemeDef('cat-latte', 'Catppuccin Latte', Color(0xFFEA76CB), false),
-  AppThemeDef('cat-mocha', 'Catppuccin Mocha', Color(0xFFCBA6F7), true),
-  AppThemeDef('dracula', 'Dracula', Color(0xFFBD93F9), true),
-  AppThemeDef('everforest', 'Everforest', Color(0xFFA7C080), true),
-  AppThemeDef('gruvbox', 'Gruvbox', Color(0xFFFE8019), true),
-  AppThemeDef('kanagawa', 'Kanagawa', Color(0xFF7E9CD8), true),
-  AppThemeDef('monokai', 'Monokai', Color(0xFFE6DB74), true),
-  AppThemeDef('nightfly', 'Nightfly', Color(0xFF82AAFF), true),
-  AppThemeDef('nord', 'Nord', Color(0xFF88C0D0), true),
-  AppThemeDef('one-dark', 'One Dark', Color(0xFF61AFEF), true),
-  AppThemeDef('rose-pine', 'Rose Pine', Color(0xFFEB6F92), true),
-  AppThemeDef('solarized-dark', 'Solarized Dark', Color(0xFF268BD2), true),
-  AppThemeDef('solarized-light', 'Solarized Light', Color(0xFF268BD2), false),
-  AppThemeDef('sonokai', 'Sonokai', Color(0xFF9ED072), true),
-  AppThemeDef('tokyo-night', 'Tokyo Night', Color(0xFF7AA2F7), true),
+  AppThemeDef('husky', 'Husky', Color(0xFF7FA8C9), true, Color(0xFF141B24)),
+  AppThemeDef('midnight', 'Midnight', Color(0xFF5B5BD6), true, Color(0xFF12131A)),
+  AppThemeDef('forest', 'Forest', Color(0xFF3E7C4F), true, Color(0xFF16211B)),
+  AppThemeDef('sunset', 'Sunset', Color(0xFFE07840), true, Color(0xFF241A14)),
+  AppThemeDef('rose', 'Rose', Color(0xFFE0508A), true, Color(0xFF221419)),
+  AppThemeDef('paper', 'Paper', Color(0xFF5B6B7A), false, Color(0xFFF5F1E8)),
+  AppThemeDef('adwaita-dark', 'Adwaita Dark', Color(0xFF3584E4), true, Color(0xFF242424)),
+  AppThemeDef('ayu', 'Ayu', Color(0xFFFF9940), true, Color(0xFF1F2430)),
+  AppThemeDef('base16', 'Base16 Default', Color(0xFF7CAFC2), true, Color(0xFF181818)),
+  AppThemeDef('breeze-dark', 'Breeze Dark', Color(0xFF3DAEE9), true, Color(0xFF202326)),
+  AppThemeDef('cat-latte', 'Catppuccin Latte', Color(0xFFEA76CB), false, Color(0xFFEFF1F5)),
+  AppThemeDef('cat-mocha', 'Catppuccin Mocha', Color(0xFFCBA6F7), true, Color(0xFF1E1E2E)),
+  AppThemeDef('dracula', 'Dracula', Color(0xFFBD93F9), true, Color(0xFF282A36)),
+  AppThemeDef('everforest', 'Everforest', Color(0xFFA7C080), true, Color(0xFF2D353B)),
+  AppThemeDef('gruvbox', 'Gruvbox', Color(0xFFFE8019), true, Color(0xFF282828)),
+  AppThemeDef('kanagawa', 'Kanagawa', Color(0xFF7E9CD8), true, Color(0xFF1F1B16)),
+  AppThemeDef('monokai', 'Monokai', Color(0xFFE6DB74), true, Color(0xFF272822)),
+  AppThemeDef('nightfly', 'Nightfly', Color(0xFF82AAFF), true, Color(0xFF011627)),
+  AppThemeDef('nord', 'Nord', Color(0xFF88C0D0), true, Color(0xFF2E3440)),
+  AppThemeDef('one-dark', 'One Dark', Color(0xFF61AFEF), true, Color(0xFF21252B)),
+  AppThemeDef('rose-pine', 'Rose Pine', Color(0xFFEB6F92), true, Color(0xFF191724)),
+  AppThemeDef('solarized-dark', 'Solarized Dark', Color(0xFF268BD2), true, Color(0xFF002B36)),
+  AppThemeDef('solarized-light', 'Solarized Light', Color(0xFF268BD2), false, Color(0xFFFDF6E3)),
+  AppThemeDef('sonokai', 'Sonokai', Color(0xFF9ED072), true, Color(0xFF2C2E34)),
+  AppThemeDef('tokyo-night', 'Tokyo Night', Color(0xFF7AA2F7), true, Color(0xFF1A1B26)),
 ];
 
 class TableConfig {
