@@ -602,7 +602,7 @@ class TopBar extends StatelessWidget {
     final current = servers.current;
     return DragToMoveArea(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
         decoration: BoxDecoration(
           border:
               Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
@@ -624,7 +624,7 @@ class TopBar extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           SizedBox(
-            width: 400,
+            width: 300,
             child: TextField(
               controller: searchCtl,
               mouseCursor: SystemMouseCursors.text,
