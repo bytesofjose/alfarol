@@ -55,7 +55,7 @@ class PlayerBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: store.glass
             ? Theme.of(context).colorScheme.surface.withValues(alpha: store.glassOpacity)
-            : Theme.of(context).colorScheme.surface,
+            : Theme.of(context).colorScheme.surfaceContainer,
       ),
       child: IntrinsicHeight(
         child: Row(

@@ -21,7 +21,7 @@ import 'ui/collections.dart';
 import 'ui/player_bar.dart';
 import 'widgets/husky_mascot.dart';
 
-const alfarolBuildTag = 'build-20261024K';
+const alfarolBuildTag = 'build-20261024L';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -610,9 +610,12 @@ class _ShellState extends State<Shell> {
                     nowPlaying: _nowPlaying,
                   ),
                   Expanded(
-                    child: KeyedSubtree(
-                      key: ValueKey(_libraryKey),
-                      child: _content(),
+                    child: Container(
+                      color: Theme.of(context).colorScheme.surfaceContainerLow,
+                      child: KeyedSubtree(
+                        key: ValueKey(_libraryKey),
+                        child: _content(),
+                      ),
                     ),
                   ),
                   const PlayerBar(),

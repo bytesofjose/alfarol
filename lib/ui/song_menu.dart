@@ -79,14 +79,10 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
     ];
     return Dialog(
       child: SizedBox(
-        width: 620,
+        width: 420,
         height: 440,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 250,
-                child: ListView.builder(
+        child: _sel < 0
+            ? ListView.builder(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 itemCount: opts.length,
                 itemBuilder: (_, i) {
@@ -128,20 +124,27 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
                     ),
                   );
                 },
-              ),
-            ),
-              if (_sel >= 0) ...[
-                const VerticalDivider(width: 1),
-                Expanded(
-                  child: MouseRegion(
-                    onEnter: (_) => _cancelClose(),
-                    onExit: (_) => setState(() => _sel = -1),
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ListTile(
+                    mouseCursor: SystemMouseCursors.click,
+                    dense: true,
+                    leading: const Icon(Symbols.arrow_back, size: 20),
+                    title: Text(opts[_sel].label,
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    onTap: () {
+                      _cancelClose();
+                      setState(() => _sel = -1);
+                    },
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
                     child: _submenu(context, opts[_sel].label),
                   ),
-                ),
-              ],
-          ],
-        ),
+                ],
+              ),
       ),
     );
   }
