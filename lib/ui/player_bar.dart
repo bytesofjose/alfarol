@@ -285,9 +285,9 @@ class PlayerBar extends StatelessWidget {
   Widget _timeLabel(BuildContext context, bool position) {
     final player = context.watch<PlayerController>();
     return StreamBuilder<Duration>(
-      stream: player.raw.stream.position,
+      stream: player.positionStream,
       builder: (context, posSnap) => StreamBuilder<Duration?>(
-        stream: player.raw.stream.duration,
+        stream: player.durationStream,
         builder: (context, durSnap) {
           final pos = posSnap.data ?? Duration.zero;
           final dur = durSnap.data ?? Duration.zero;
@@ -304,9 +304,9 @@ class PlayerBar extends StatelessWidget {
     final song = player.currentSong;
     final idle = player.currentLabel == null && player.radioLabel == null;
     return StreamBuilder<Duration>(
-                stream: player.raw.stream.position,
+                stream: player.positionStream,
                 builder: (context, posSnap) => StreamBuilder<Duration?>(
-                  stream: player.raw.stream.duration,
+                  stream: player.durationStream,
                   builder: (context, durSnap) {
                     final pos = posSnap.data ?? Duration.zero;
                     final dur = durSnap.data ?? Duration.zero;

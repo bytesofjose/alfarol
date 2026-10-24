@@ -373,6 +373,8 @@ class _ShellState extends State<Shell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<PlayerController>().setMaxBitrate(
           context.read<SettingsStore>().maxBitrate);
+      context.read<PlayerController>().setEngine(
+          context.read<SettingsStore>().playerEngine);
       context.read<PlayerController>().localPathFor =
           (id) => context.read<OfflineStore>().pathFor(id);
       _pollNowPlaying();
@@ -1290,6 +1292,23 @@ class _PlaybackSettings extends StatelessWidget {
             ],
             selected: {store.barStyle},
             onSelectionChanged: (v) => store.setBarStyle(v.first),
+          ),
+        ),
+        ListTile(
+          leading: const Icon(Symbols.play_arrow),
+          title: const Text('Player engine'),
+          subtitle: const Text('Web streams like a browser, mpv is the native player'),
+          trailing: DropdownButton<String>(
+            value: store.playerEngine,
+            items: const [
+              DropdownMenuItem(value: 'web', child: Text('Web')),
+              DropdownMenuItem(value: 'mpv', child: Text('MPV')),
+            ],
+            onChanged: (v) async {
+              if (v == null) return;
+              await store.setPlayerEngine(v);
+              player.setEngine(v);
+            },
           ),
         ),
         ListTile(

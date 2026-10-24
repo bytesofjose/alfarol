@@ -1,40 +1,57 @@
+import 'package:audioplayers/audioplayers.dart' as ap;
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 import '../api/subsonic_api.dart';
 
+/// Playback engines. 'mpv' = media_kit (native mpv). 'web' = audioplayers
+/// (plain HTTP streaming like a browser <audio> element, Feishin-style).
 class PlayerController extends ChangeNotifier {
   PlayerController() {
     _player = Player(
         configuration: const PlayerConfiguration(logLevel: MPVLogLevel.info));
     _player.stream.playing.listen((playing) {
-      if (_disposed) return;
+      if (_disposed || engine != 'mpv') return;
       stateLabel = playing ? 'playing' : 'paused';
       notifyListeners();
     });
     _player.stream.completed.listen((done) async {
-      if (done == true) {
-        final song = currentSong;
-        final id = song?['id']?.toString() ?? '';
-        if (song != null && radioLabel == null && !id.startsWith('local:')) {
-          try {
-            api?.scrobble(song['id'] as String);
-          } catch (_) {}
-        }
-        if (repeatMode == 2 && radioLabel == null) {
-          await _player.seek(Duration.zero);
-          await _player.play();
-          return;
-        }
-        next(auto: true);
-      }
+      if (_disposed || engine != 'mpv') return;
+      if (done == true) _onTrackEnded();
     });
     _player.stream.error.listen((e) {
+      if (_disposed || engine != 'mpv') return;
       stateLabel = 'error: $e';
       notifyListeners();
+    });
+    _web.onPlayerStateChanged.listen((s) {
+      if (_disposed || engine != 'web') return;
+      if (s == ap.PlayerState.playing) {
+        stateLabel = 'playing';
+        notifyListeners();
+      } else if (s == ap.PlayerState.paused) {
+        stateLabel = 'paused';
+        notifyListeners();
+      } else if (s == ap.PlayerState.stopped) {
+        if (stateLabel == 'playing' || stateLabel == 'paused') {
+          stateLabel = 'stopped';
+          notifyListeners();
+        }
+      }
+    });
+    _web.onPlayerComplete.listen((_) {
+      if (_disposed || engine != 'web') return;
+      _onTrackEnded();
+    });
+    _web.onPositionChanged.listen((p) {
+      _webPosition = p;
+    });
+    _web.onDurationChanged.listen((d) {
+      _webDuration = d;
     });
   }
 
   late final Player _player;
+  final ap.AudioPlayer _web = ap.AudioPlayer();
   bool _disposed = false;
   SubsonicApi? api;
   String? currentLabel;
@@ -47,13 +64,46 @@ class PlayerController extends ChangeNotifier {
   int maxBitrate = 0;
   int repeatMode = 0;
   String? radioLabel;
+  String engine = 'web';
   String? Function(String id)? localPathFor;
+  Duration _webPosition = Duration.zero;
+  Duration _webDuration = Duration.zero;
 
   void setMaxBitrate(int kbps) {
     maxBitrate = kbps;
   }
 
+  void setEngine(String e) {
+    final next = (e == 'mpv') ? 'mpv' : 'web';
+    if (next == engine) return;
+    engine = next;
+    _player.stop();
+    _web.stop();
+    stateLabel = 'idle';
+    notifyListeners();
+  }
+
   Player get raw => _player;
+
+  Stream<Duration> get positionStream => engine == 'web'
+      ? _web.onPositionChanged
+      : _player.stream.position;
+
+  Stream<Duration?> get durationStream => engine == 'web'
+      ? _web.onDurationChanged
+      : _player.stream.duration;
+
+  Duration get positionNow => engine == 'web'
+      ? _webPosition
+      : _player.state.position;
+
+  Duration get durationNow => engine == 'web'
+      ? _webDuration
+      : _player.state.duration;
+
+  bool get isPlaying => engine == 'web'
+      ? stateLabel == 'playing'
+      : _player.state.playing;
 
   void attach(SubsonicApi next) {
     api = next;
@@ -70,11 +120,45 @@ class PlayerController extends ChangeNotifier {
     currentCoverId = null;
     stateLabel = 'idle';
     _player.stop();
+    _web.stop();
     notifyListeners();
   }
 
   Map<String, dynamic>? get currentSong =>
       queue.isEmpty ? null : queue[queueIndex.clamp(0, queue.length - 1)];
+
+  Future<void> _onTrackEnded() async {
+    final song = currentSong;
+    final id = song?['id']?.toString() ?? '';
+    if (song != null && radioLabel == null && !id.startsWith('local:')) {
+      try {
+        api?.scrobble(song['id'] as String);
+      } catch (_) {}
+    }
+    if (repeatMode == 2 && radioLabel == null) {
+      await _openCurrent(fromStart: true);
+      return;
+    }
+    next(auto: true);
+  }
+
+  Future<void> _openUrl(String url) async {
+    if (engine == 'web') {
+      await _web.play(ap.UrlSource(url));
+    } else {
+      await _player.open(Media(url));
+      await _player.play();
+    }
+  }
+
+  Future<void> _openFile(String path) async {
+    if (engine == 'web') {
+      await _web.play(ap.DeviceFileSource(path));
+    } else {
+      await _player.open(Media('file://$path'));
+      await _player.play();
+    }
+  }
 
   Future<void> playSongs(List<Map<String, dynamic>> songs, {int start = 0}) async {
     final client = api;
@@ -101,8 +185,7 @@ class PlayerController extends ChangeNotifier {
     stateLabel = 'loading';
     notifyListeners();
     try {
-      await _player.open(Media('file://${song['path']}'));
-      await _player.play();
+      await _openFile(song['path'] as String);
     } catch (e) {
       stateLabel = 'error: $e';
       notifyListeners();
@@ -118,8 +201,7 @@ class PlayerController extends ChangeNotifier {
     stateLabel = 'loading';
     notifyListeners();
     try {
-      await _player.open(Media(streamUrl));
-      await _player.play();
+      await _openUrl(streamUrl);
     } catch (e) {
       stateLabel = 'error: $e';
       notifyListeners();
@@ -144,8 +226,12 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> setVolume(double v) async {
     volume = v.clamp(0.0, 1.0);
-    // media_kit/mpv volume scale is 0..100, ours is 0..1.
-    await _player.setVolume(volume * 100);
+    if (engine == 'web') {
+      await _web.setVolume(volume);
+    } else {
+      // media_kit/mpv volume scale is 0..100, ours is 0..1.
+      await _player.setVolume(volume * 100);
+    }
     notifyListeners();
   }
 
@@ -191,14 +277,26 @@ class PlayerController extends ChangeNotifier {
     try {
       final id = song['id'] as String;
       final local = localPathFor?.call(id);
-      final media = local != null ? Media('file://$local') : Media(client.streamUrl(id,
-          maxBitRate: maxBitrate == 0 ? null : maxBitrate));
-      await _player.open(media);
-      await _player.play();
+      if (local != null) {
+        await _openFile(local);
+      } else {
+        await _openUrl(client.streamUrl(id,
+            maxBitRate: maxBitrate == 0 ? null : maxBitrate));
+      }
       client.scrobble(id, submission: false);
     } catch (e) {
       stateLabel = 'error: $e';
       notifyListeners();
+    }
+  }
+
+  Future<void> _openCurrent({bool fromStart = false}) async {
+    if (engine == 'web') {
+      if (fromStart) await _web.seek(Duration.zero);
+      await _web.resume();
+    } else {
+      if (fromStart) await _player.seek(Duration.zero);
+      await _player.play();
     }
   }
 
@@ -223,15 +321,19 @@ class PlayerController extends ChangeNotifier {
     return _playIndex(n);
   }
   Future<void> prev() async {
-    if (_player.state.position > const Duration(seconds: 3)) {
-      await _player.seek(Duration.zero);
+    if (positionNow > const Duration(seconds: 3)) {
+      await seek(Duration.zero);
     } else {
       await _playIndex(queueIndex - 1);
     }
   }
 
   Future<void> stop() async {
-    await _player.stop();
+    if (engine == 'web') {
+      await _web.stop();
+    } else {
+      await _player.stop();
+    }
     stateLabel = 'stopped';
     notifyListeners();
   }
@@ -257,19 +359,27 @@ class PlayerController extends ChangeNotifier {
       await _playIndex(queueIndex);
       return;
     }
-    if (_player.state.playing) {
-      await _player.pause();
+    if (isPlaying) {
+      if (engine == 'web') {
+        await _web.pause();
+      } else {
+        await _player.pause();
+      }
     } else {
-      await _player.play();
+      await _openCurrent();
     }
   }
 
-  Future<void> seek(Duration d) => _player.seek(d);
+  Future<void> seek(Duration d) {
+    if (engine == 'web') return _web.seek(d);
+    return _player.seek(d);
+  }
 
   @override
   void dispose() {
     _disposed = true;
     _player.dispose();
+    _web.dispose();
     super.dispose();
   }
 }
