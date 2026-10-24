@@ -1175,16 +1175,21 @@ class Sidebar extends StatelessWidget {
         border:
             Border(right: BorderSide(color: Theme.of(context).dividerColor)),
       ),
-      child: Column(
+        child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+          Container(
+            color: Theme.of(context).colorScheme.surface,
+            decoration: BoxDecoration(
+              border: Border(
+                  bottom: BorderSide(color: Theme.of(context).dividerColor)),
+            ),
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
             child: collapsed
                 ? IconButton(
                     mouseCursor: SystemMouseCursors.click,
                     tooltip: 'Search',
                     icon: const Icon(Symbols.search),
-                    onPressed: onFold,
+                    onPressed: () => onSearch(searchCtl.text.trim()),
                   )
                 : Row(
                     children: [
@@ -1195,7 +1200,15 @@ class Sidebar extends StatelessWidget {
                           decoration: InputDecoration(
                             hintText: 'Search',
                             prefixIcon: const Icon(Symbols.search, size: 20),
+                            suffixIcon: IconButton(
+                              mouseCursor: SystemMouseCursors.click,
+                              tooltip: 'Search',
+                              icon: const Icon(Symbols.arrow_outward, size: 20),
+                              onPressed: () => onSearch(searchCtl.text.trim()),
+                            ),
                             filled: true,
+                            fillColor:
+                                Theme.of(context).colorScheme.surface,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(16),
                               borderSide: BorderSide.none,

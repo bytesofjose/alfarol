@@ -58,7 +58,7 @@ class TableConfig {
     Map<String, double>? widths,
     this.thumb = 'big',
   }) : columns = columns ??
-            const ['index', 'cover', 'title', 'artist', 'album', 'year', 'format', 'bitrate', 'duration', 'liked', 'more'],
+            const ['index', 'cover', 'title', 'artist', 'album', 'year', 'genre', 'added', 'format', 'bitrate', 'duration', 'liked', 'more'],
        widths = widths ??
         {
           'index': 36,
@@ -68,6 +68,7 @@ class TableConfig {
           'album': 180,
           'year': 52,
           'genre': 120,
+          'added': 96,
           'format': 64,
           'codec': 70,
           'bitrate': 76,
@@ -183,6 +184,15 @@ class SettingsStore extends ChangeNotifier {
       try {
         table = TableConfig.fromJson(jsonDecode(tj) as Map<String, dynamic>);
         if (!table.columns.contains('more')) table.columns.add('more');
+        if (!table.columns.contains('added')) {
+          final at = table.columns.indexOf('format');
+          if (at < 0) {
+            table.columns.add('added');
+          } else {
+            table.columns.insert(at, 'added');
+          }
+        }
+        table.widths.putIfAbsent('added', () => 96);
       } catch (_) {}
     }
     notifyListeners();
