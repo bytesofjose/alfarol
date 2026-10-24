@@ -51,28 +51,23 @@ class PlayerBar extends StatelessWidget {
     final starred = song != null && song['starred'] != null;
     final downloaded = song != null && offline.has(song['id'] as String);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: store.glass
             ? Theme.of(context).colorScheme.surface.withValues(alpha: store.glassOpacity)
             : Theme.of(context).colorScheme.surface,
         border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          SizedBox(
-            height: 64,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Container(
-                    height: 64,
-                    alignment: Alignment.centerLeft,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.center,
+          Expanded(
+            flex: 3,
+            child: Container(
+              alignment: Alignment.centerLeft,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     if (!idle && api != null && coverId != null)
                       InkWell(
@@ -106,7 +101,7 @@ class PlayerBar extends StatelessWidget {
                                         fontWeight: FontWeight.w600)),
                               ),
                               if (song != null) ...[
-                                FormatBadge(song: song, animated: true),
+                                ShimmerFormatBadge(song: song),
                               ],
                             ],
                           ),
@@ -128,10 +123,15 @@ class PlayerBar extends StatelessWidget {
                   ),
               ),
         Expanded(
+          flex: 4,
           child: Container(
-            height: 64,
             alignment: Alignment.center,
-            child: Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Row(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -189,11 +189,24 @@ class PlayerBar extends StatelessWidget {
                     )),
               ],
             ),
+                const SizedBox(height: 4),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    _timeLabel(context, true),
+                    const SizedBox(width: 8),
+                    Expanded(child: _progressBar(context)),
+                    const SizedBox(width: 8),
+                    _timeLabel(context, false),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
               Expanded(
+                flex: 3,
                 child: Container(
-                  height: 64,
                   alignment: Alignment.centerRight,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -275,28 +288,7 @@ class PlayerBar extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-          LayoutBuilder(builder: (context, cons) {
-            final w = cons.maxWidth * 0.3;
-            return Center(
-              child: SizedBox(
-                width: w < 340 ? 340 : w,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    _timeLabel(context, true),
-                    const SizedBox(width: 8),
-                    Expanded(child: _progressBar(context)),
-                    const SizedBox(width: 8),
-                    _timeLabel(context, false),
-                  ],
-                ),
-              ),
-            );
-          }),
-      ],
-      ),
-    );
+        );
   }
 
   Widget _timeLabel(BuildContext context, bool position) {
