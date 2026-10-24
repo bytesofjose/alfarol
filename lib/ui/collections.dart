@@ -357,6 +357,7 @@ class _SearchViewPageState extends State<SearchViewPage> {
                   songs: songs,
                   onPlayAll: () => player.playSongs(songs),
                   onPlay: (visible, start) => player.playSongs(visible, start: start),
+                  onOpenAlbum: widget.onOpenAlbum,
                 );
                   },
                 ),
@@ -432,7 +433,7 @@ class _SearchPageState extends State<SearchPage> {
                     if (songs.isNotEmpty) ...[
                       const ListTile(title: Text('Songs', style: TextStyle(fontWeight: FontWeight.bold))),
                       for (final s in songs)
-                        SongRow(song: s, onTap: () => player.playSongs(songs, start: songs.indexOf(s))),
+                        SongRow(song: s, onTap: () => player.playSongs(songs, start: songs.indexOf(s)), onOpenAlbum: widget.onOpenAlbum),
                     ],
                     if (albums.isNotEmpty) ...[
                       const ListTile(title: Text('Albums', style: TextStyle(fontWeight: FontWeight.bold))),
@@ -446,11 +447,7 @@ class _SearchPageState extends State<SearchPage> {
                         itemBuilder: (_, i) => AlbumCard(
                           album: albums[i],
                           onTap: widget.onOpenAlbum != null
-                              ? () {
-                                  final a = albums[i];
-                                  Navigator.of(context).pop();
-                                  widget.onOpenAlbum!(a);
-                                }
+                              ? () => widget.onOpenAlbum!(albums[i])
                               : () => Navigator.of(context).push(
                                   MaterialPageRoute(
                                       builder: (_) =>
@@ -470,10 +467,8 @@ class _SearchPageState extends State<SearchPage> {
                                       artist: a,
                                       onOpen: widget.onOpenAlbum == null
                                           ? null
-                                          : (album) {
-                                              Navigator.of(context).pop();
-                                              widget.onOpenAlbum!(album);
-                                            }))),
+                                          : (album) =>
+                                              widget.onOpenAlbum!(album)))),
                         ),
                     ],
                   ],

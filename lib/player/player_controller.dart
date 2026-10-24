@@ -222,20 +222,34 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
-  Future<void> toggleStar(Map<String, dynamic> song) async {
+  Future<void> star(Map<String, dynamic> song) async {
     final client = api;
-    if (client == null) return;
+    if (client == null || song['starred'] != null) return;
     final id = song['id'] as String;
     try {
-      if (song['starred'] != null) {
-        await client.unstar(id);
-        song.remove('starred');
-      } else {
-        await client.star(id);
-        song['starred'] = DateTime.now().toIso8601String();
-      }
+      await client.star(id);
+      song['starred'] = DateTime.now().toIso8601String();
       notifyListeners();
     } catch (_) {}
+  }
+
+  Future<void> unstar(Map<String, dynamic> song) async {
+    final client = api;
+    if (client == null || song['starred'] == null) return;
+    final id = song['id'] as String;
+    try {
+      await client.unstar(id);
+      song.remove('starred');
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> toggleStar(Map<String, dynamic> song) async {
+    if (song['starred'] != null) {
+      await unstar(song);
+    } else {
+      await star(song);
+    }
   }
 
   Future<void> setVolume(double v) async {
@@ -353,6 +367,24 @@ class PlayerController extends ChangeNotifier {
       }
     } catch (_) {}
     stateLabel = 'stopped';
+    notifyListeners();
+  }
+
+  Future<void> queueNext(Map<String, dynamic> song) async {
+    if (queue.isEmpty) {
+      await playSongs([song]);
+      return;
+    }
+    queue.insert((queueIndex + 1).clamp(0, queue.length), song);
+    notifyListeners();
+  }
+
+  Future<void> queueLast(Map<String, dynamic> song) async {
+    if (queue.isEmpty) {
+      await playSongs([song]);
+      return;
+    }
+    queue.add(song);
     notifyListeners();
   }
 

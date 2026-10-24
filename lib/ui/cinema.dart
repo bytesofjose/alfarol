@@ -155,6 +155,7 @@ class _CinemaLyricsState extends State<_CinemaLyrics> {
   bool _follow = true;
   int _line = -1;
   String? _songId;
+  Future<String>? _lyrFuture;
 
   @override
   void dispose() {
@@ -187,19 +188,53 @@ class _CinemaLyricsState extends State<_CinemaLyrics> {
       _songId = id;
       _line = -1;
       _follow = true;
+      _lyrFuture = api.getLyrics(id);
     }
     return FutureBuilder<String>(
-      future: api.getLyrics(id),
+      future: _lyrFuture,
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
+        }
+        if (snap.hasError) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Lyrics failed: ${snap.error}'),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () => setState(
+                      () => _lyrFuture = api.getLyrics(id)),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          );
         }
         final lines = (snap.data ?? '')
             .split('\n')
             .map((l) => l.trim())
             .where((l) => l.isNotEmpty)
             .toList();
-        if (lines.isEmpty) return const Center(child: Text('No lyrics found.'));
+        if (lines.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('${song!['title'] ?? 'This track'}',
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                const Text('No lyrics on the server for this track.'),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () => setState(
+                      () => _lyrFuture = api.getLyrics(id)),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          );
+        }
         return StreamBuilder<Duration>(
           stream: player.positionStream,
           builder: (context, posSnap) => StreamBuilder<Duration?>(

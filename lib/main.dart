@@ -23,7 +23,7 @@ import 'widgets/husky_mascot.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  print('alfarol build-20261024D starting'); // ignore: avoid_print
+  print('alfarol build-20261024E starting'); // ignore: avoid_print
   await windowManager.ensureInitialized();
   await windowManager.waitUntilReadyToShow(
     const WindowOptions(
@@ -492,13 +492,16 @@ class _ShellState extends State<Shell> {
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
-        child: SizedBox(
-          width: 680,
-          height: 560,
-          child: SearchPage(
-              initial: q.isEmpty ? null : q,
-              onOpenAlbum: (a) => _openAlbumInline(a)),
-        ),
+          child: SizedBox(
+            width: 680,
+            height: 560,
+            child: SearchPage(
+                initial: q.isEmpty ? null : q,
+                onOpenAlbum: (a) {
+                  Navigator.of(ctx).pop();
+                  _openAlbumInline(a);
+                }),
+          ),
       ),
     );
   }
@@ -678,6 +681,7 @@ class _ShellState extends State<Shell> {
         key: ValueKey('album:${openAlbum['id']}'),
         album: openAlbum,
         onBack: () => setState(() => _openAlbum = null),
+        onOpenAlbum: _openAlbumInline,
       );
     }
     final open = _openPlaylist;
@@ -686,15 +690,16 @@ class _ShellState extends State<Shell> {
         key: ValueKey('playlist:${open['id']}'),
         playlist: open,
         onBack: () => setState(() => _openPlaylist = null),
+        onOpenAlbum: _openAlbumInline,
       );
     }
     return switch (section) {
-      Section.home => const HomeTab(),
+      Section.home => HomeTab(onOpenAlbum: _openAlbumInline),
       Section.radio => const RadioTab(),
       Section.folders => FoldersTab(onOpenAlbum: _openAlbumInline),
-      Section.local => const LocalTab(),
-      Section.songs => const SongsTab(),
-      Section.favorites => const FavoritesTab(),
+      Section.local => LocalTab(onOpenAlbum: _openAlbumInline),
+      Section.songs => SongsTab(onOpenAlbum: _openAlbumInline),
+      Section.favorites => FavoritesTab(onOpenAlbum: _openAlbumInline),
       Section.albums => AlbumsTab(onOpen: _openAlbumInline),
       Section.artists => ArtistsTab(onOpenAlbum: _openAlbumInline),
       Section.search => SearchViewPage(
@@ -706,10 +711,14 @@ class _ShellState extends State<Shell> {
 
 class _PlaylistInline extends StatefulWidget {
   const _PlaylistInline(
-      {super.key, required this.playlist, required this.onBack});
+      {super.key,
+      required this.playlist,
+      required this.onBack,
+      this.onOpenAlbum});
 
   final Map<String, dynamic> playlist;
   final VoidCallback onBack;
+  final void Function(Map<String, dynamic> album)? onOpenAlbum;
 
   @override
   State<_PlaylistInline> createState() => _PlaylistInlineState();
@@ -806,6 +815,7 @@ class _PlaylistInlineState extends State<_PlaylistInline> {
                         },
                   onPlay: (visible, start) =>
                       player.playSongs(visible, start: start),
+                  onOpenAlbum: widget.onOpenAlbum,
                   onRemove: (song) async {
                     final idx =
                         songs.indexWhere((s) => s['id'] == song['id']);
@@ -826,10 +836,15 @@ class _PlaylistInlineState extends State<_PlaylistInline> {
 }
 
 class _AlbumInline extends StatefulWidget {
-  const _AlbumInline({super.key, required this.album, required this.onBack});
+  const _AlbumInline(
+      {super.key,
+      required this.album,
+      required this.onBack,
+      this.onOpenAlbum});
 
   final Map<String, dynamic> album;
   final VoidCallback onBack;
+  final void Function(Map<String, dynamic> album)? onOpenAlbum;
 
   @override
   State<_AlbumInline> createState() => _AlbumInlineState();
@@ -917,6 +932,7 @@ class _AlbumInlineState extends State<_AlbumInline> {
                       },
                 onPlay: (visible, start) =>
                     player.playSongs(visible, start: start),
+                onOpenAlbum: widget.onOpenAlbum,
               );
             },
           ),
