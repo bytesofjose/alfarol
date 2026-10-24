@@ -494,7 +494,32 @@ class _ShellState extends State<Shell> {
                   Expanded(
                     child: KeyedSubtree(
                       key: ValueKey(_libraryKey),
-                      child: _content(),
+                      child: IndexedStack(
+                        index: const [
+                          Section.home,
+                          Section.search,
+                          Section.songs,
+                          Section.favorites,
+                          Section.albums,
+                          Section.artists,
+                          Section.local,
+                          Section.radio,
+                          Section.folders,
+                          Section.settings,
+                        ].indexOf(section),
+                        children: [
+                          const HomeTab(),
+                          SearchViewPage(onOpenSearch: _openSearch),
+                          const SongsTab(),
+                          const FavoritesTab(),
+                          const AlbumsTab(),
+                          const ArtistsTab(),
+                          const LocalTab(),
+                          const RadioTab(),
+                          const FoldersTab(),
+                          const SettingsPane(),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -524,20 +549,6 @@ class _ShellState extends State<Shell> {
     );
   }
 
-  Widget _content() {
-    return switch (section) {
-      Section.home => const HomeTab(),
-      Section.radio => const RadioTab(),
-      Section.folders => const FoldersTab(),
-      Section.local => const LocalTab(),
-      Section.songs => const SongsTab(),
-      Section.favorites => const FavoritesTab(),
-      Section.albums => const AlbumsTab(),
-      Section.artists => const ArtistsTab(),
-      Section.search => SearchViewPage(onOpenSearch: _openSearch),
-      Section.settings => const SettingsPane(),
-    };
-  }
 }
 
 class TopBar extends StatelessWidget {
@@ -590,78 +601,23 @@ class TopBar extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           SizedBox(
-            width: 320,
+            width: 400,
             child: TextField(
               controller: searchCtl,
               mouseCursor: SystemMouseCursors.text,
               decoration: InputDecoration(
                 hintText: 'Songs, artists and more',
                 prefixIcon: const Icon(Symbols.search),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(20)),
+                filled: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  borderSide: BorderSide.none,
+                ),
                 contentPadding: const EdgeInsets.symmetric(vertical: 8),
               ),
               onSubmitted: onSearch,
             ),
           ),
-          if (nowPlaying.isNotEmpty) ...[
-            const SizedBox(width: 8),
-            MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: () => showDialog(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: Text('Now playing (${nowPlaying.length})'),
-                    content: SizedBox(
-                      width: 420,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (final e in nowPlaying)
-                            ListTile(
-                              dense: true,
-                              leading: CircleAvatar(
-                                backgroundColor: Colors.green,
-                                radius: 6,
-                              ),
-                              title: Text('${e['title'] ?? '?'}',
-                                  maxLines: 1, overflow: TextOverflow.ellipsis),
-                              subtitle: Text(
-                                  '${e['username'] ?? e['user'] ?? '?'} · ${e['artist'] ?? ''}',
-                                  maxLines: 1, overflow: TextOverflow.ellipsis),
-                            ),
-                        ],
-                      ),
-                    ),
-                    actions: [
-                      TextButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          child: const Text('Close')),
-                    ],
-                  ),
-                ),
-                child: Tooltip(
-                  message:
-                      '${nowPlaying.length} live session${nowPlaying.length == 1 ? '' : 's'}',
-                  child: Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: Colors.greenAccent.shade400,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.greenAccent.withValues(alpha: 0.9),
-                          blurRadius: 8,
-                          spreadRadius: 2,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
           const Spacer(),
           MouseRegion(
             cursor: SystemMouseCursors.click,
@@ -718,6 +674,67 @@ class TopBar extends StatelessWidget {
             ],
           ),
           ),
+          if (nowPlaying.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: () => showDialog(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: Text('Now playing (${nowPlaying.length})'),
+                    content: SizedBox(
+                      width: 420,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final e in nowPlaying)
+                            ListTile(
+                              dense: true,
+                              leading: const CircleAvatar(
+                                backgroundColor: Colors.green,
+                                radius: 6,
+                              ),
+                              title: Text('${e['title'] ?? '?'}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis),
+                              subtitle: Text(
+                                  '${e['username'] ?? e['user'] ?? '?'} · ${e['artist'] ?? ''}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis),
+                            ),
+                        ],
+                      ),
+                    ),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text('Close')),
+                    ],
+                  ),
+                ),
+                child: Tooltip(
+                  message:
+                      '${nowPlaying.length} live session${nowPlaying.length == 1 ? '' : 's'}',
+                  child: Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: Colors.greenAccent.shade400,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.greenAccent.withValues(alpha: 0.9),
+                          blurRadius: 8,
+                          spreadRadius: 2,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
           IconButton(
             mouseCursor: SystemMouseCursors.click,
             icon: const Icon(Symbols.settings),
@@ -891,12 +908,42 @@ class _PlaylistThumbState extends State<_PlaylistThumb> {
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _future,
       builder: (context, snap) {
-        final url = randomCover(api, snap.data ?? [],
-            seed: widget.playlistId.hashCode);
-        if (url == null) {
+        final songs = snap.data ?? [];
+        if (songs.isEmpty) {
           return const Icon(Symbols.playlist_play, size: 20);
         }
-        return Cover(url: url, size: 32, radius: 6);
+        final base = widget.playlistId.hashCode.abs();
+        String urlFor(int k) {
+          final list = songs
+              .where((s) => (s['coverArt'] ?? s['albumId']) != null)
+              .toList();
+          final pool = list.isEmpty ? songs : list;
+          final pick = pool[(base + k * 7) % pool.length];
+          return api.coverUrl(
+              ((pick['coverArt'] ?? pick['albumId'] ?? pick['id']))
+                  .toString(),
+              size: 100);
+        }
+
+        Widget thumb(int k, double left) => Positioned(
+              left: left,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                      color: Theme.of(context).colorScheme.surface,
+                      width: 2),
+                ),
+                child: Cover(url: urlFor(k), size: 24, radius: 4),
+              ),
+            );
+        return SizedBox(
+          width: 56,
+          height: 28,
+          child: Stack(
+            children: [thumb(0, 0), thumb(1, 16), thumb(2, 32)],
+          ),
+        );
       },
     );
   }
@@ -1154,30 +1201,6 @@ class PlayerBar extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (song != null)
-                      IconButton(
-                        mouseCursor: SystemMouseCursors.click,
-                        tooltip: starred ? 'Unlike' : 'Like',
-                        icon: Icon(starred ? Symbols.favorite : Symbols.favorite_border,
-                            color: starred ? Colors.pinkAccent : null),
-                        onPressed: () => player.toggleStar(song),
-                      ),
-                    if (song != null && api != null)
-                      IconButton(
-                        mouseCursor: SystemMouseCursors.click,
-                        tooltip: downloaded ? 'Downloaded' : 'Download',
-                        icon: Icon(downloaded ? Symbols.download_done : Symbols.download,
-                            color: downloaded ? Colors.green : null),
-                        onPressed: downloaded
-                            ? null
-                            : () async {
-                                final ok = await offline.downloadTrack(api, song);
-                                if (context.mounted && !ok) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(content: Text('Download failed')));
-                                }
-                              },
-                      ),
                   ],
                 ),
               ),
@@ -1256,6 +1279,42 @@ class PlayerBar extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        if (song != null)
+                          IconButton(
+                            mouseCursor: SystemMouseCursors.click,
+                            tooltip: starred ? 'Unlike' : 'Like',
+                            icon: Icon(
+                                starred
+                                    ? Symbols.favorite
+                                    : Symbols.favorite_border,
+                                color:
+                                    starred ? Colors.pinkAccent : null),
+                            onPressed: () => player.toggleStar(song),
+                          ),
+                        if (song != null && api != null)
+                          IconButton(
+                            mouseCursor: SystemMouseCursors.click,
+                            tooltip:
+                                downloaded ? 'Downloaded' : 'Download',
+                            icon: Icon(
+                                downloaded
+                                    ? Symbols.download_done
+                                    : Symbols.download,
+                                color:
+                                    downloaded ? Colors.green : null),
+                            onPressed: downloaded
+                                ? null
+                                : () async {
+                                    final ok = await offline
+                                        .downloadTrack(api, song);
+                                    if (context.mounted && !ok) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(const SnackBar(
+                                              content: Text(
+                                                  'Download failed')));
+                                    }
+                                  },
+                          ),
                         const Icon(Symbols.volume_up, size: 20),
                         SizedBox(
                           width: 120,
@@ -1300,21 +1359,24 @@ class PlayerBar extends StatelessWidget {
               ),
             ],
           ),
-          Center(
-            child: FractionallySizedBox(
-              widthFactor: 0.3,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  _timeLabel(context, true),
-                  const SizedBox(width: 8),
-                  Expanded(child: _progressBar(context)),
-                  const SizedBox(width: 8),
-                  _timeLabel(context, false),
-                ],
+          LayoutBuilder(builder: (context, cons) {
+            final w = cons.maxWidth * 0.3;
+            return Center(
+              child: SizedBox(
+                width: w < 340 ? 340 : w,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    _timeLabel(context, true),
+                    const SizedBox(width: 8),
+                    Expanded(child: _progressBar(context)),
+                    const SizedBox(width: 8),
+                    _timeLabel(context, false),
+                  ],
+                ),
               ),
-            ),
-          ),
+            );
+          }),
       ],
       ),
     );
