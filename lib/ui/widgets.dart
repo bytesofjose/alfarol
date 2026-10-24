@@ -8,6 +8,30 @@ import '../settings.dart';
 import '../api/subsonic_api.dart';
 import 'now_playing.dart';
 
+/// Tab-level future cache: survives remounts (tab navigation) so lists
+/// don't refetch on every visit. Cleared on server switch.
+class TabFutureCache {
+  static final Map<String, dynamic> _c = {};
+
+  static T get<T>(String key, T Function() build) {
+    final existing = _c[key];
+    if (existing != null) return existing as T;
+    final v = build();
+    _c[key] = v;
+    if (v is Future) {
+      v.catchError((_) => _c.remove(key));
+    }
+    return v;
+  }
+
+  static T refresh<T>(String key, T Function() build) {
+    _c.remove(key);
+    return get(key, build);
+  }
+
+  static void clear() => _c.clear();
+}
+
 String? randomCover(SubsonicApi? api, List<Map<String, dynamic>> songs, {int? seed}) {
   if (api == null || songs.isEmpty) return null;
   final pool = songs

@@ -2,6 +2,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../player/player_controller.dart';
+import '../servers.dart';
 import '../offline.dart';
 import 'widgets.dart';
 import 'album_page.dart';
@@ -24,8 +25,12 @@ class _PlaylistsTabState extends State<PlaylistsTab> {
     _load();
   }
 
-  void _load() {
-    _future = context.read<PlayerController>().api!.getPlaylists();
+  void _load({bool force = false}) {
+    final api = context.read<PlayerController>().api!;
+    final sid = context.read<ServerStore>().currentId ?? '';
+    _future = force
+        ? TabFutureCache.refresh('playlists:$sid', () => api.getPlaylists())
+        : TabFutureCache.get('playlists:$sid', () => api.getPlaylists());
     setState(() {});
   }
 
@@ -45,7 +50,7 @@ class _PlaylistsTabState extends State<PlaylistsTab> {
     );
     if (ok == true && name.text.trim().isNotEmpty) {
       await api.createPlaylist(name.text.trim());
-      if (mounted) _load();
+      if (mounted) _load(force: true);
     }
   }
 
@@ -62,7 +67,7 @@ class _PlaylistsTabState extends State<PlaylistsTab> {
           final lists = snap.data ?? [];
           if (lists.isEmpty) return const Center(child: Text('No playlists yet'));
           return RefreshIndicator(
-            onRefresh: () async => _load(),
+            onRefresh: () async => _load(force: true),
             child: ListView.builder(
               itemCount: lists.length,
               itemBuilder: (_, i) {
@@ -79,7 +84,7 @@ class _PlaylistsTabState extends State<PlaylistsTab> {
                     icon: const Icon(Symbols.delete),
                     onPressed: () async {
                       await api.deletePlaylist(p['id'] as String);
-                      _load();
+                      _load(force: true);
                     },
                   ),
                   onTap: () {
@@ -122,11 +127,13 @@ class _PlaylistPageState extends State<PlaylistPage> {
     _load();
   }
 
-  void _load() {
-    _future = context
-        .read<PlayerController>()
-        .api!
-        .getPlaylist(widget.playlist['id'] as String);
+  void _load({bool force = false}) {
+    final api = context.read<PlayerController>().api!;
+    _future = force
+        ? TabFutureCache.refresh(
+            'playlist:${widget.playlist['id']}', () => api.getPlaylist(widget.playlist['id'] as String))
+        : TabFutureCache.get(
+            'playlist:${widget.playlist['id']}', () => api.getPlaylist(widget.playlist['id'] as String));
     setState(() {});
   }
 
@@ -178,7 +185,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                     if (idx < 0) return;
                     await api.updatePlaylist(widget.playlist['id'] as String,
                         songIndexesToRemove: [idx]);
-                    _load();
+                    _load(force: true);
                   },
                 ),
               ),
@@ -203,7 +210,10 @@ class _RadioTabState extends State<RadioTab> {
   @override
   void initState() {
     super.initState();
-    _future = context.read<PlayerController>().api!.getRadioStations();
+    final api = context.read<PlayerController>().api!;
+    final sid = context.read<ServerStore>().currentId ?? '';
+    _future =
+        TabFutureCache.get('radio:$sid', () => api.getRadioStations());
   }
 
   @override
@@ -250,7 +260,10 @@ class _FoldersTabState extends State<FoldersTab> {
   @override
   void initState() {
     super.initState();
-    _future = context.read<PlayerController>().api!.getIndexArtists();
+    final api = context.read<PlayerController>().api!;
+    final sid = context.read<ServerStore>().currentId ?? '';
+    _future =
+        TabFutureCache.get('folders:$sid', () => api.getIndexArtists());
   }
 
   @override
