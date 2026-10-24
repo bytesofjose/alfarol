@@ -42,6 +42,14 @@ class PlayerController extends ChangeNotifier {
       if (_disposed || engine != 'web') return;
       _onTrackEnded();
     });
+    _web.onLog.listen((msg) {
+      if (_disposed || engine != 'web') return;
+      final m = msg.toLowerCase();
+      if (m.contains('error') || m.contains('failed') || m.contains('missing')) {
+        stateLabel = 'error: $msg';
+        notifyListeners();
+      }
+    });
     _web.onPositionChanged.listen((p) {
       _webPosition = p;
     });

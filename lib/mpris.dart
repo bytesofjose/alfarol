@@ -59,7 +59,8 @@ class MprisService {
     final durUs = _player.durationNow.inMicroseconds;
     final durKnown = durUs > 0 && _lastDurUs <= 0;
     _lastDurUs = durUs;
-    if (trackKey != _lastTrackKey || durKnown) {
+    final trackChanged = trackKey != _lastTrackKey;
+    if (trackChanged || durKnown) {
       _lastTrackKey = trackKey;
       obj.emitPropertiesChanged(
         'org.mpris.MediaPlayer2.Player',
@@ -67,6 +68,10 @@ class MprisService {
           'Metadata': DBusDict.stringVariant(obj.metadataMap)
         },
       );
+      if (trackChanged) {
+        obj.emitSignal('org.mpris.MediaPlayer2.Player', 'Seeked',
+            [DBusInt64(_player.positionNow.inMicroseconds)]);
+      }
     }
     if (_player.volume != _lastVolume) {
       _lastVolume = _player.volume;
