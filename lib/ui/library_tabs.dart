@@ -2,6 +2,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../player/player_controller.dart';
+import '../servers.dart';
 import '../settings.dart';
 import '../offline.dart';
 import '../local.dart';
@@ -24,12 +25,17 @@ class _SongsTabState extends State<SongsTab> {
     _load();
   }
 
-  void _load() {
+  void _load({bool force = false}) {
     final api = context.read<PlayerController>().api!;
-    _future = api.getNewestSongs(albumCount: 30).then((songs) async {
+    final sid = context.read<ServerStore>().currentId ?? '';
+    Future<List<Map<String, dynamic>>> fetch() =>
+        api.getNewestSongs(albumCount: 30).then((songs) async {
       if (songs.isNotEmpty) return songs;
       return api.getRandomSongs(size: 100);
     });
+    _future = force
+        ? TabFutureCache.refresh('songs:$sid', fetch)
+        : TabFutureCache.get('songs:$sid', fetch);
   }
 
   @override
@@ -101,7 +107,7 @@ class _SongsTabState extends State<SongsTab> {
         final total = songs.fold(
             Duration.zero, (d, s) => d + Duration(seconds: ((s['duration'] ?? 0) as num).toInt()));
         return RefreshIndicator(
-          onRefresh: () async => setState(_load),
+          onRefresh: () async => setState(() => _load(force: true)),
           child: Column(
           children: [
             CollectionBanner(
@@ -153,7 +159,17 @@ class _AlbumsTabState extends State<AlbumsTab> {
   @override
   void initState() {
     super.initState();
-    _future = context.read<PlayerController>().api!.getAlbumList(size: 100);
+    final api = context.read<PlayerController>().api!;
+    final sid = context.read<ServerStore>().currentId ?? '';
+    _future = TabFutureCache.get('albums:$sid', () => api.getAlbumList(size: 100));
+  }
+
+  Future<void> _reload() async {
+    final api = context.read<PlayerController>().api!;
+    final sid = context.read<ServerStore>().currentId ?? '';
+    setState(() {
+      _future = TabFutureCache.refresh('albums:$sid', () => api.getAlbumList(size: 100));
+    });
   }
 
   @override
@@ -167,9 +183,7 @@ class _AlbumsTabState extends State<AlbumsTab> {
         if (snap.hasError) return Center(child: Text('Failed: ${snap.error}'));
         final albums = snap.data ?? [];
         return RefreshIndicator(
-          onRefresh: () async => setState(() {
-            _future = context.read<PlayerController>().api!.getAlbumList(size: 100);
-          }),
+          onRefresh: _reload,
           child: GridView.builder(
             padding: const EdgeInsets.all(12),
             gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
@@ -200,7 +214,9 @@ class _ArtistsTabState extends State<ArtistsTab> {
   @override
   void initState() {
     super.initState();
-    _future = context.read<PlayerController>().api!.getArtists();
+    final api = context.read<PlayerController>().api!;
+    final sid = context.read<ServerStore>().currentId ?? '';
+    _future = TabFutureCache.get('artists:$sid', () => api.getArtists());
   }
 
   @override
@@ -248,8 +264,12 @@ class _FavoritesTabState extends State<FavoritesTab> {
     _load();
   }
 
-  void _load() {
-    _future = context.read<PlayerController>().api!.getStarred();
+  void _load({bool force = false}) {
+    final api = context.read<PlayerController>().api!;
+    final sid = context.read<ServerStore>().currentId ?? '';
+    _future = force
+        ? TabFutureCache.refresh('starred:$sid', () => api.getStarred())
+        : TabFutureCache.get('starred:$sid', () => api.getStarred());
     setState(() {});
   }
 
@@ -268,7 +288,7 @@ class _FavoritesTabState extends State<FavoritesTab> {
         final total = songs.fold(
             Duration.zero, (d, s) => d + Duration(seconds: ((s['duration'] ?? 0) as num).toInt()));
         return RefreshIndicator(
-          onRefresh: () async => _load(),
+          onRefresh: () async => _load(force: true),
           child: Column(
             children: [
               CollectionBanner(

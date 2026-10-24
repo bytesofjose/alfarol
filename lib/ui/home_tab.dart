@@ -2,6 +2,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../player/player_controller.dart';
+import '../servers.dart';
 import '../settings.dart';
 import '../offline.dart';
 import 'widgets.dart';
@@ -20,7 +21,10 @@ class _HomeTabState extends State<HomeTab> {
   @override
   void initState() {
     super.initState();
-    _newFuture = context.read<PlayerController>().api!.getNewestSongs(albumCount: 12);
+    final api = context.read<PlayerController>().api!;
+    final sid = context.read<ServerStore>().currentId ?? '';
+    _newFuture = TabFutureCache.get(
+        'home-new:$sid', () => api.getNewestSongs(albumCount: 12));
     _anotherBatch();
   }
 

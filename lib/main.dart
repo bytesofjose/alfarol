@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:window_manager/window_manager.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -45,6 +46,15 @@ void main() async {
     exit(0);
   }
   MediaKit.ensureInitialized();
+  FlutterError.onError = (details) {
+    // ignore: avoid_print
+    print('FLUTTER-ERROR: ${details.exceptionAsString()}\n${details.stack}');
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    // ignore: avoid_print
+    print('ASYNC-ERROR: $error\n$stack');
+    return true;
+  };
   final settings = SettingsStore();
   await settings.load();
   final offline = OfflineStore();
@@ -339,6 +349,7 @@ class _ShellState extends State<Shell> {
     p.password = passCtl.text;
     await serverStore.update(p);
     await serverStore.select(p.id);
+    TabFutureCache.clear();
     playerCtl.detach();
     playerCtl.attach(api);
     setState(() {
@@ -515,32 +526,7 @@ class _ShellState extends State<Shell> {
                   Expanded(
                     child: KeyedSubtree(
                       key: ValueKey(_libraryKey),
-                      child: IndexedStack(
-                        index: const [
-                          Section.home,
-                          Section.search,
-                          Section.songs,
-                          Section.favorites,
-                          Section.albums,
-                          Section.artists,
-                          Section.local,
-                          Section.radio,
-                          Section.folders,
-                          Section.settings,
-                        ].indexOf(section),
-                        children: [
-                          const HomeTab(),
-                          SearchViewPage(onOpenSearch: _openSearch),
-                          const SongsTab(),
-                          const FavoritesTab(),
-                          const AlbumsTab(),
-                          const ArtistsTab(),
-                          const LocalTab(),
-                          const RadioTab(),
-                          const FoldersTab(),
-                          const SettingsPane(),
-                        ],
-                      ),
+                      child: _content(),
                     ),
                   ),
                 ],
@@ -570,6 +556,20 @@ class _ShellState extends State<Shell> {
     );
   }
 
+  Widget _content() {
+    return switch (section) {
+      Section.home => const HomeTab(),
+      Section.radio => const RadioTab(),
+      Section.folders => const FoldersTab(),
+      Section.local => const LocalTab(),
+      Section.songs => const SongsTab(),
+      Section.favorites => const FavoritesTab(),
+      Section.albums => const AlbumsTab(),
+      Section.artists => const ArtistsTab(),
+      Section.search => SearchViewPage(onOpenSearch: _openSearch),
+      Section.settings => const SettingsPane(),
+    };
+  }
 }
 
 class TopBar extends StatelessWidget {
@@ -1190,6 +1190,31 @@ class Sidebar extends StatelessWidget {
 
 // ---------- Bottom player bar ----------
 
+class _VolumeControl extends StatefulWidget {
+  const _VolumeControl();
+
+  @override
+  State<_VolumeControl> createState() => _VolumeControlState();
+}
+
+class _VolumeControlState extends State<_VolumeControl> {
+  double? _drag;
+
+  @override
+  Widget build(BuildContext context) {
+    final player = context.watch<PlayerController>();
+    return Slider(
+      mouseCursor: SystemMouseCursors.click,
+      value: (_drag ?? player.volume).clamp(0.0, 1.0),
+      onChanged: (v) => setState(() => _drag = v),
+      onChangeEnd: (v) async {
+        await player.setVolume(v);
+        if (mounted) setState(() => _drag = null);
+      },
+    );
+  }
+}
+
 class PlayerBar extends StatelessWidget {
   const PlayerBar({super.key});
 
@@ -1367,11 +1392,7 @@ class PlayerBar extends StatelessWidget {
                         const Icon(Symbols.volume_up, size: 20),
                         SizedBox(
                           width: 120,
-                          child: Slider(
-                            mouseCursor: SystemMouseCursors.click,
-                            value: player.volume,
-                            onChanged: (v) => player.setVolume(v),
-                          ),
+                          child: _VolumeControl(),
                         ),
                         IconButton(
                           mouseCursor: SystemMouseCursors.click,
