@@ -37,7 +37,6 @@ class _CinemaPageState extends State<CinemaPage>
     final api = player.api;
     final song = player.currentSong;
     final coverId = player.currentCoverId;
-    final playing = player.stateLabel == 'playing';
     final coverUrl =
         (api != null && coverId != null) ? api.coverUrl(coverId, size: 800) : null;
     return Scaffold(
@@ -57,30 +56,42 @@ class _CinemaPageState extends State<CinemaPage>
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(24, 88, 24, 24),
                   children: [
-                    if (coverUrl != null)
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: Image.network(
-                          coverUrl,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) =>
-                              const HuskyMascot(size: 200, happy: true),
+                    Center(
+                      child: FractionallySizedBox(
+                        widthFactor: 0.7,
+                        child: AspectRatio(
+                          aspectRatio: 1,
+                          child: coverUrl != null
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: Image.network(
+                                    coverUrl,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) =>
+                                        const HuskyMascot(
+                                            size: 200, happy: true),
+                                  ),
+                                )
+                              : const HuskyMascot(size: 200, happy: true),
                         ),
-                      )
-                    else
-                      HuskyMascot(size: 200, happy: playing),
+                      ),
+                    ),
                     const SizedBox(height: 16),
                     Text(player.currentLabel ?? 'Nothing playing',
+                        textAlign: TextAlign.center,
                         style: const TextStyle(
                             fontSize: 24, fontWeight: FontWeight.bold)),
                     if (song != null) ...[
                       const SizedBox(height: 4),
                       Text('${song['artist'] ?? ''}',
+                          textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.titleMedium),
                       Text('${song['album'] ?? ''}',
+                          textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.bodyMedium),
                       const SizedBox(height: 8),
                       Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           FormatBadge(song: song),
                           const SizedBox(width: 8),
@@ -287,6 +298,7 @@ class _CinemaQueue extends StatelessWidget {
     if (player.queue.isEmpty) {
       return const Center(child: Text('Queue is empty'));
     }
+    final scheme = Theme.of(context).colorScheme;
     return ListView.builder(
       padding: const EdgeInsets.all(8),
       itemCount: player.queue.length,
@@ -295,6 +307,10 @@ class _CinemaQueue extends StatelessWidget {
         return ListTile(
           mouseCursor: SystemMouseCursors.click,
           dense: true,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          hoverColor: scheme.primary.withValues(alpha: 0.12),
+          selectedTileColor: scheme.primary.withValues(alpha: 0.2),
           selected: i == player.queueIndex,
           title: Text('${s['title'] ?? '?'}',
               maxLines: 1, overflow: TextOverflow.ellipsis),

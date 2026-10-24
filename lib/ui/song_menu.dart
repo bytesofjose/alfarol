@@ -28,6 +28,15 @@ class _SongMenuDialog extends StatefulWidget {
 
 class _SongMenuDialogState extends State<_SongMenuDialog> {
   int _sel = -1;
+  bool _armed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 400), () {
+      if (mounted) setState(() => _armed = true);
+    });
+  }
 
   Map<String, dynamic> get song => widget.song;
 
@@ -64,6 +73,7 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
                   final o = opts[i];
                   return MouseRegion(
                     onHover: (_) {
+                      if (!_armed) return;
                       if (o.sub && _sel != i) setState(() => _sel = i);
                     },
                     child: ListTile(

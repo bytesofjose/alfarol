@@ -21,9 +21,11 @@ import 'ui/collections.dart';
 import 'ui/player_bar.dart';
 import 'widgets/husky_mascot.dart';
 
+const alfarolBuildTag = 'build-20261024H';
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  print('alfarol build-20261024G starting'); // ignore: avoid_print
+  print('alfarol $alfarolBuildTag starting'); // ignore: avoid_print
   await windowManager.ensureInitialized();
   await windowManager.waitUntilReadyToShow(
     const WindowOptions(
@@ -1860,9 +1862,90 @@ class _PlaybackSettings extends StatelessWidget {
   }
 }
 
+class _SchemeCard extends StatelessWidget {
+  const _SchemeCard(
+      {required this.theme, required this.selected, required this.onTap});
+
+  final AppThemeDef theme;
+  final bool selected;
+  final VoidCallback onTap;
+
+  static ColorScheme _scheme(AppThemeDef t, Brightness b) =>
+      ColorScheme.fromSeed(seedColor: t.seed, brightness: b);
+
+  Widget _swatches(ColorScheme s, String tag) {
+    return Row(
+      children: [
+        SizedBox(
+            width: 34,
+            child: Text(tag,
+                style:
+                    const TextStyle(fontSize: 11, fontWeight: FontWeight.bold))),
+        for (final c in [s.primary, s.secondary, s.tertiary, s.surface])
+          Expanded(
+            child: Container(
+              height: 22,
+              decoration: BoxDecoration(
+                color: c,
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: Colors.grey.withValues(alpha: 0.4)),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: selected
+            ? BorderSide(color: scheme.primary, width: 2)
+            : BorderSide(color: Colors.grey.withValues(alpha: 0.35)),
+      ),
+      child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(theme.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                  if (selected)
+                    Icon(Symbols.check_circle,
+                        size: 18, color: scheme.primary)
+                  else
+                    Icon(
+                        theme.dark ? Symbols.dark_mode : Symbols.light_mode,
+                        size: 16),
+                ],
+              ),
+              const SizedBox(height: 6),
+              _swatches(_scheme(theme, Brightness.light), 'Light'),
+              const SizedBox(height: 4),
+              _swatches(_scheme(theme, Brightness.dark), 'Dark'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AppearanceSettings extends StatelessWidget {
   const _AppearanceSettings();
-
   @override
   Widget build(BuildContext context) {
     final store = context.watch<SettingsStore>();
@@ -1885,24 +1968,24 @@ class _AppearanceSettings extends StatelessWidget {
           padding: EdgeInsets.only(bottom: 8),
           child: Text('Theme', style: TextStyle(fontWeight: FontWeight.bold)),
         ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final t in appThemes)
-              ChoiceChip(
-                label: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CircleAvatar(backgroundColor: t.seed, radius: 8),
-                    const SizedBox(width: 6),
-                    Text(t.label),
-                  ],
-                ),
-                selected: store.appThemeId == t.id,
-                onSelected: (_) => store.setAppTheme(t.id),
-              ),
-          ],
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate:
+              const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 260,
+                  childAspectRatio: 2.1,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8),
+          itemCount: appThemes.length,
+          itemBuilder: (_, i) {
+            final t = appThemes[i];
+            return _SchemeCard(
+              theme: t,
+              selected: store.appThemeId == t.id,
+              onTap: () => store.setAppTheme(t.id),
+            );
+          },
         ),
         const SizedBox(height: 8),
         opt(ThemeMode.system, Symbols.devices, 'Follow system'),
@@ -2118,6 +2201,8 @@ class _AboutSettings extends StatelessWidget {
           title: Text('Protocol'),
           subtitle: Text('Subsonic API 1.16.1 + OpenSubsonic'),
         ),
+        SizedBox(height: 12),
+        Center(child: Text(alfarolBuildTag)),
       ],
     );
   }
