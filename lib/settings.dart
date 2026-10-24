@@ -145,6 +145,9 @@ class SettingsStore extends ChangeNotifier {
   static const _kGlassOpacity = 'alfarol.glassOpacity';
   static const _kGlassBlur = 'alfarol.glassBlur';
   static const _kBarStyle = 'alfarol.barStyle';
+  static const _kBadgeSolid = 'alfarol.badgeSolid';
+  static const _kBadgeShimmer = 'alfarol.badgeShimmer';
+  static const _kBadgePlaybar = 'alfarol.badgePlaybar';
   static const _kOffline = 'alfarol.offline';
   static const _kTable = 'alfarol.table';
   static const _kEngine = 'alfarol.playerEngine';
@@ -156,6 +159,9 @@ class SettingsStore extends ChangeNotifier {
   double glassOpacity = 0.7;
   double glassBlur = 12.0;
   String barStyle = 'classic';
+  bool badgeSolid = false;
+  bool badgeShimmer = true;
+  bool badgePlaybar = true;
   bool offlineMode = false;
   String playerEngine = 'web';
   TableConfig table = TableConfig();
@@ -177,6 +183,9 @@ class SettingsStore extends ChangeNotifier {
     glassOpacity = prefs.getDouble(_kGlassOpacity) ?? 0.7;
     glassBlur = prefs.getDouble(_kGlassBlur) ?? 12.0;
     barStyle = prefs.getString(_kBarStyle) ?? 'classic';
+    badgeSolid = prefs.getBool(_kBadgeSolid) ?? false;
+    badgeShimmer = prefs.getBool(_kBadgeShimmer) ?? true;
+    badgePlaybar = prefs.getBool(_kBadgePlaybar) ?? true;
     offlineMode = prefs.getBool(_kOffline) ?? false;
     playerEngine = prefs.getString(_kEngine) ?? 'web';
     final tj = prefs.getString(_kTable);
@@ -236,6 +245,27 @@ class SettingsStore extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kBarStyle, v);
+  }
+
+  Future<void> setBadgeSolid(bool v) async {
+    badgeSolid = v;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kBadgeSolid, v);
+  }
+
+  Future<void> setBadgeShimmer(bool v) async {
+    badgeShimmer = v;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kBadgeShimmer, v);
+  }
+
+  Future<void> setBadgePlaybar(bool v) async {
+    badgePlaybar = v;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kBadgePlaybar, v);
   }
 
   Future<void> setPlayerEngine(String v) async {

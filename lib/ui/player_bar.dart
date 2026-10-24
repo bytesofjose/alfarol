@@ -75,10 +75,10 @@ class PlayerBar extends StatelessWidget {
                         onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(builder: (_) => const NowPlayingPage())),
                         child: Cover(
-                            url: api.coverUrl(coverId, size: 100), size: 48, radius: 6),
+                            url: api.coverUrl(coverId, size: 100), size: 56, radius: 6),
                       )
                     else
-                      HuskyMascot(size: 48, happy: playing),
+                      HuskyMascot(size: 56, happy: playing),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
@@ -98,10 +98,11 @@ class PlayerBar extends StatelessWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
+                                        fontSize: 15,
                                         fontWeight: FontWeight.w600)),
                               ),
-                              if (song != null) ...[
-                                ShimmerFormatBadge(song: song),
+                              if (song != null && store.badgePlaybar) ...[
+                                FormatBadge(song: song, animated: true),
                               ],
                             ],
                           ),
@@ -109,11 +110,17 @@ class PlayerBar extends StatelessWidget {
                             Text('${song?['artist'] ?? ''}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(fontSize: 13)),
                             Text('${song?['album'] ?? ''}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(fontSize: 13)),
                           ],
                         ],
                       ),
@@ -222,7 +229,8 @@ class PlayerBar extends StatelessWidget {
                                     ? Symbols.favorite
                                     : Symbols.favorite_border,
                                 color:
-                                    starred ? Colors.pinkAccent : null),
+                                    starred ? Colors.pinkAccent : null,
+                                fill: starred ? 1.0 : 0.0),
                             onPressed: () => player.toggleStar(song),
                           ),
                         if (song != null && api != null)

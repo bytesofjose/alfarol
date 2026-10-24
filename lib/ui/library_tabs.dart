@@ -128,7 +128,9 @@ class _SongsTabState extends State<SongsTab> {
 }
 
 class AlbumsTab extends StatefulWidget {
-  const AlbumsTab({super.key});
+  const AlbumsTab({super.key, this.onOpen});
+
+  final void Function(Map<String, dynamic> album)? onOpen;
 
   @override
   State<AlbumsTab> createState() => _AlbumsTabState();
@@ -172,8 +174,10 @@ class _AlbumsTabState extends State<AlbumsTab> {
             itemCount: albums.length,
             itemBuilder: (_, i) => AlbumCard(
               album: albums[i],
-              onTap: () => Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => AlbumPage(album: albums[i]))),
+              onTap: widget.onOpen != null
+                  ? () => widget.onOpen!(albums[i])
+                  : () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => AlbumPage(album: albums[i]))),
             ),
           ),
         );
@@ -183,7 +187,9 @@ class _AlbumsTabState extends State<AlbumsTab> {
 }
 
 class ArtistsTab extends StatefulWidget {
-  const ArtistsTab({super.key});
+  const ArtistsTab({super.key, this.onOpenAlbum});
+
+  final void Function(Map<String, dynamic> album)? onOpenAlbum;
 
   @override
   State<ArtistsTab> createState() => _ArtistsTabState();
@@ -219,8 +225,9 @@ class _ArtistsTabState extends State<ArtistsTab> {
               leading: CircleAvatar(child: Text('${a['name'] ?? '?'}'.characters.firstOrNull ?? '?')),
               title: Text('${a['name'] ?? '?'}'),
               subtitle: Text('${a['albumCount'] ?? 0} albums'),
-              onTap: () => Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => ArtistPage(artist: a))),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => ArtistPage(
+                      artist: a, onOpen: widget.onOpenAlbum))),
             );
           },
         );

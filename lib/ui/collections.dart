@@ -243,7 +243,9 @@ class _RadioTabState extends State<RadioTab> {
 }
 
 class FoldersTab extends StatefulWidget {
-  const FoldersTab({super.key});
+  const FoldersTab({super.key, this.onOpenAlbum});
+
+  final void Function(Map<String, dynamic> album)? onOpenAlbum;
 
   @override
   State<FoldersTab> createState() => _FoldersTabState();
@@ -280,8 +282,9 @@ class _FoldersTabState extends State<FoldersTab> {
               leading: const Icon(Symbols.folder),
               title: Text('${a['name'] ?? '?'}'),
               subtitle: Text('${a['albumCount'] ?? 0} albums'),
-              onTap: () => Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => ArtistPage(artist: a))),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => ArtistPage(
+                      artist: a, onOpen: widget.onOpenAlbum))),
             );
           },
         );
@@ -291,9 +294,11 @@ class _FoldersTabState extends State<FoldersTab> {
 }
 
 class SearchViewPage extends StatefulWidget {
-  const SearchViewPage({super.key, required this.onOpenSearch});
+  const SearchViewPage(
+      {super.key, required this.onOpenSearch, this.onOpenAlbum});
 
   final void Function(String q) onOpenSearch;
+  final void Function(Map<String, dynamic> album)? onOpenAlbum;
 
   @override
   State<SearchViewPage> createState() => _SearchViewPageState();
@@ -362,9 +367,10 @@ class _SearchViewPageState extends State<SearchViewPage> {
 }
 
 class SearchPage extends StatefulWidget {
-  const SearchPage({super.key, this.initial});
+  const SearchPage({super.key, this.initial, this.onOpenAlbum});
 
   final String? initial;
+  final void Function(Map<String, dynamic> album)? onOpenAlbum;
 
   @override
   State<SearchPage> createState() => _SearchPageState();
@@ -439,8 +445,16 @@ class _SearchPageState extends State<SearchPage> {
                         itemCount: albums.length,
                         itemBuilder: (_, i) => AlbumCard(
                           album: albums[i],
-                          onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(builder: (_) => AlbumPage(album: albums[i]))),
+                          onTap: widget.onOpenAlbum != null
+                              ? () {
+                                  final a = albums[i];
+                                  Navigator.of(context).pop();
+                                  widget.onOpenAlbum!(a);
+                                }
+                              : () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                      builder: (_) =>
+                                          AlbumPage(album: albums[i]))),
                         ),
                       ),
                     ],
@@ -451,7 +465,15 @@ class _SearchPageState extends State<SearchPage> {
                           title: Text('${a['name'] ?? '?'}'),
                           trailing: const Icon(Symbols.chevron_right),
                           onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(builder: (_) => ArtistPage(artist: a))),
+                              MaterialPageRoute(
+                                  builder: (_) => ArtistPage(
+                                      artist: a,
+                                      onOpen: widget.onOpenAlbum == null
+                                          ? null
+                                          : (album) {
+                                              Navigator.of(context).pop();
+                                              widget.onOpenAlbum!(album);
+                                            }))),
                         ),
                     ],
                   ],

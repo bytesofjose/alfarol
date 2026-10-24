@@ -133,7 +133,8 @@ class NowPlayingPage extends StatelessWidget {
                 if (song != null)
                   IconButton(
                     icon: Icon((song['starred'] != null) ? Symbols.favorite : Symbols.favorite_border,
-                        color: (song['starred'] != null) ? Colors.pinkAccent : null),
+                        color: (song['starred'] != null) ? Colors.pinkAccent : null,
+                        fill: (song['starred'] != null) ? 1.0 : 0.0),
                     onPressed: () => player.toggleStar(song),
                   ),
                 IconButton(mouseCursor: SystemMouseCursors.click, iconSize: 40, icon: const Icon(Symbols.skip_previous), onPressed: player.prev),

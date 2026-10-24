@@ -99,9 +99,10 @@ class _AlbumPageState extends State<AlbumPage> {
 }
 
 class ArtistPage extends StatefulWidget {
-  const ArtistPage({super.key, required this.artist});
+  const ArtistPage({super.key, required this.artist, this.onOpen});
 
   final Map<String, dynamic> artist;
+  final void Function(Map<String, dynamic> album)? onOpen;
 
   @override
   State<ArtistPage> createState() => _ArtistPageState();
@@ -138,8 +139,14 @@ class _ArtistPageState extends State<ArtistPage> {
             itemCount: albums.length,
             itemBuilder: (_, i) => AlbumCard(
               album: albums[i],
-              onTap: () => Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => AlbumPage(album: albums[i]))),
+              onTap: widget.onOpen != null
+                  ? () {
+                      final a = albums[i];
+                      Navigator.of(context).pop();
+                      widget.onOpen!(a);
+                    }
+                  : () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => AlbumPage(album: albums[i]))),
             ),
           );
         },
