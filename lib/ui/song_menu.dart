@@ -2,6 +2,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'dart:async';
 import '../player/player_controller.dart';
 import '../offline.dart';
 import 'widgets.dart';
@@ -29,12 +30,31 @@ class _SongMenuDialog extends StatefulWidget {
 class _SongMenuDialogState extends State<_SongMenuDialog> {
   int _sel = -1;
   bool _armed = false;
+  Timer? _closeTimer;
 
   @override
   void initState() {
     super.initState();
     Future.delayed(const Duration(milliseconds: 400), () {
       if (mounted) setState(() => _armed = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _closeTimer?.cancel();
+    super.dispose();
+  }
+
+  void _cancelClose() {
+    _closeTimer?.cancel();
+    _closeTimer = null;
+  }
+
+  void _scheduleClose() {
+    _closeTimer?.cancel();
+    _closeTimer = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) setState(() => _sel = -1);
     });
   }
 
@@ -74,7 +94,11 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
                   return MouseRegion(
                     onHover: (_) {
                       if (!_armed) return;
+                      _cancelClose();
                       if (o.sub && _sel != i) setState(() => _sel = i);
+                    },
+                    onExit: (_) {
+                      if (o.sub) _scheduleClose();
                     },
                     child: ListTile(
                     mouseCursor: SystemMouseCursors.click,
@@ -108,7 +132,13 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
             ),
               if (_sel >= 0) ...[
                 const VerticalDivider(width: 1),
-                Expanded(child: _submenu(context, opts[_sel].label)),
+                Expanded(
+                  child: MouseRegion(
+                    onEnter: (_) => _cancelClose(),
+                    onExit: (_) => setState(() => _sel = -1),
+                    child: _submenu(context, opts[_sel].label),
+                  ),
+                ),
               ],
           ],
         ),
