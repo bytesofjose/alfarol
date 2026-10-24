@@ -10,7 +10,9 @@ import 'widgets.dart';
 import 'album_page.dart';
 
 class SongsTab extends StatefulWidget {
-  const SongsTab({super.key});
+  const SongsTab({super.key, this.onOpenAlbum});
+
+  final void Function(Map<String, dynamic> album)? onOpenAlbum;
 
   @override
   State<SongsTab> createState() => _SongsTabState();
@@ -53,6 +55,7 @@ class _SongsTabState extends State<SongsTab> {
         showNumbers: true,
         onPlayAll: () => player.playSongs(songs),
         onPlay: (visible, start) => player.playSongs(visible, start: start),
+        onOpenAlbum: widget.onOpenAlbum,
       );
     }
     return FutureBuilder<List<Map<String, dynamic>>>(
@@ -120,6 +123,7 @@ class _SongsTabState extends State<SongsTab> {
                     }
                   },
             onPlay: (visible, start) => player.playSongs(visible, start: start),
+            onOpenAlbum: widget.onOpenAlbum,
           ),
         );
       },
@@ -237,7 +241,9 @@ class _ArtistsTabState extends State<ArtistsTab> {
 }
 
 class FavoritesTab extends StatefulWidget {
-  const FavoritesTab({super.key});
+  const FavoritesTab({super.key, this.onOpenAlbum});
+
+  final void Function(Map<String, dynamic> album)? onOpenAlbum;
 
   @override
   State<FavoritesTab> createState() => _FavoritesTabState();
@@ -298,6 +304,7 @@ class _FavoritesTabState extends State<FavoritesTab> {
               }
             },
             onPlay: (visible, start) => player.playSongs(visible, start: start),
+            onOpenAlbum: widget.onOpenAlbum,
           ),
         );
       },
@@ -306,7 +313,9 @@ class _FavoritesTabState extends State<FavoritesTab> {
 }
 
 class LocalTab extends StatefulWidget {
-  const LocalTab({super.key});
+  const LocalTab({super.key, this.onOpenAlbum});
+
+  final void Function(Map<String, dynamic> album)? onOpenAlbum;
 
   @override
   State<LocalTab> createState() => _LocalTabState();
@@ -356,6 +365,7 @@ class _LocalTabState extends State<LocalTab> {
       onPlayAll: () => player.playLocal(songs),
       onPlay: (visible, start) => player.playLocal(visible, start: start),
       middle: _folderControls(context, local, player),
+      onOpenAlbum: widget.onOpenAlbum,
     );
   }
 

@@ -8,6 +8,7 @@ import '../player/player_controller.dart';
 import '../settings.dart';
 import '../api/subsonic_api.dart';
 import 'cinema.dart';
+import 'song_menu.dart';
 
 /// Tab-level future cache: survives remounts (tab navigation) so lists
 /// don't refetch on every visit. Cleared on server switch.
@@ -164,23 +165,6 @@ class _FormatBadgeState extends State<FormatBadge>
         ],
       );
     }
-    if (store.badgeSolid) {
-      return RepaintBoundary(
-        child: AnimatedBuilder(
-          animation: ctl,
-          builder: (context, _) => Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(' '),
-              CustomPaint(
-                foregroundPainter: _BadgeSheen(phase: ctl.value),
-                child: pill,
-              ),
-            ],
-          ),
-        ),
-      );
-    }
     return ShimmerFormatBadge(song: widget.song);
   }
 }
@@ -276,16 +260,41 @@ class ShimmerFormatBadge extends StatelessWidget {
     if (fmt.isEmpty) return const SizedBox.shrink();
     final color = FormatBadge._colors[fmt.toLowerCase()] ??
         Theme.of(context).colorScheme.outline;
-    final pill = badgePill(context, song);
+    final solid = context.watch<SettingsStore>().badgeSolid;
+    final labelStyle = Theme.of(context)
+        .textTheme
+        .labelSmall
+        ?.copyWith(fontWeight: FontWeight.bold, color: solid ? Colors.white : color);
+    final label = solid
+        ? Shimmer.fromColors(
+            baseColor: Colors.white,
+            highlightColor:
+                Color.lerp(color, Colors.white, 0.55) ?? Colors.white,
+            period: const Duration(milliseconds: 2800),
+            child: Text(fmt, style: labelStyle),
+          )
+        : Text(fmt, style: labelStyle);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         const Text(' '),
-        Shimmer.fromColors(
-          baseColor: color,
-          highlightColor: Colors.white,
-          period: const Duration(milliseconds: 2800),
-          child: pill,
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: solid ? color.withValues(alpha: 0.85) : null,
+            border: solid
+                ? null
+                : Border.all(color: color.withValues(alpha: 0.7)),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: solid
+              ? label
+              : Shimmer.fromColors(
+                  baseColor: color,
+                  highlightColor: Colors.white,
+                  period: const Duration(milliseconds: 2800),
+                  child: label,
+                ),
         ),
       ],
     );
@@ -350,11 +359,13 @@ class _HoverCoverState extends State<HoverCover> {
 }
 
 class SongRow extends StatelessWidget {
-  const SongRow({super.key, required this.song, this.onTap, this.number});
+  const SongRow(
+      {super.key, required this.song, this.onTap, this.number, this.onOpenAlbum});
 
   final Map<String, dynamic> song;
   final VoidCallback? onTap;
   final int? number;
+  final void Function(Map<String, dynamic> album)? onOpenAlbum;
 
   @override
   Widget build(BuildContext context) {
@@ -365,7 +376,12 @@ class SongRow extends StatelessWidget {
     final dur = (song['duration'] is num)
         ? Duration(seconds: (song['duration'] as num).toInt())
         : null;
-    return ListTile(
+    return GestureDetector(
+      onSecondaryTap: api == null
+          ? null
+          : () => showSongMenu(context,
+              song: song, onOpenAlbum: onOpenAlbum),
+      child: ListTile(
       selected: isCurrent,
       leading: api == null
           ? null
@@ -406,6 +422,7 @@ class SongRow extends StatelessWidget {
         ],
       ),
       onTap: onTap,
+      ),
     );
   }
 }
@@ -474,21 +491,73 @@ class SectionHeader extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         if (onPlayAll != null)
-          FilledButton(
-            style: FilledButton.styleFrom(
-              shape: const CircleBorder(),
-              padding: const EdgeInsets.all(8),
-              minimumSize: const Size(32, 32),
-            ).copyWith(
-              mouseCursor:
-                  const WidgetStatePropertyAll(SystemMouseCursors.click),
-            ),
-            onPressed: onPlayAll,
-            child: const Icon(Symbols.play_arrow, size: 18),
-          ),
+          OrbPlayButton(playing: false, onTap: onPlayAll!, size: 32),
         const Spacer(),
         if (trailing != null) trailing!,
       ],
+    );
+  }
+}
+
+class OrbPlayButton extends StatefulWidget {
+  const OrbPlayButton(
+      {super.key, required this.playing, required this.onTap, this.size = 44});
+
+  final bool playing;
+  final VoidCallback onTap;
+  final double size;
+
+  @override
+  State<OrbPlayButton> createState() => _OrbPlayButtonState();
+}
+
+class _OrbPlayButtonState extends State<OrbPlayButton> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final iconSize = widget.size * 0.55;
+    return Tooltip(
+      message: widget.playing ? 'Pause' : 'Play',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedScale(
+            scale: _hover ? 1.1 : 1.0,
+            duration: const Duration(milliseconds: 140),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 140),
+              width: widget.size,
+              height: widget.size,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _hover
+                    ? Color.lerp(scheme.primary, Colors.white, 0.22)
+                    : scheme.primary,
+                boxShadow: _hover
+                    ? [
+                        BoxShadow(
+                          color: scheme.primary.withValues(alpha: 0.55),
+                          blurRadius: 14,
+                          spreadRadius: 1,
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Icon(
+                widget.playing ? Symbols.pause : Symbols.play_arrow,
+                color: scheme.onPrimary,
+                size: iconSize,
+                fill: 1.0,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -576,6 +645,7 @@ class SongTable extends StatefulWidget {
     this.showNumbers = false,
     this.onRemove,
     this.pagination,
+    this.onOpenAlbum,
   });
 
   final List<Map<String, dynamic>> songs;
@@ -585,6 +655,8 @@ class SongTable extends StatefulWidget {
 
   /// Overrides the global table pagination mode ('paged' | 'infinite').
   final String? pagination;
+
+  final void Function(Map<String, dynamic> album)? onOpenAlbum;
 
   @override
   State<SongTable> createState() => _SongTableState();
@@ -701,7 +773,7 @@ class _SongTableState extends State<SongTable> {
                       cfg.columns.where((c) => c != 'more').toList();
                   final hasMore = cfg.columns.contains('more');
                   final resolved =
-                      _resolvedWidths(cfg, dataCols, cons.maxWidth);
+                      _resolvedWidths(cfg, dataCols, cons.maxWidth, visible);
                   var total = 0.0;
                   for (var i = 0; i < dataCols.length; i++) {
                     total += resolved[dataCols[i]]!;
@@ -779,11 +851,50 @@ class _SongTableState extends State<SongTable> {
   }
 
   static const _flexWeights = {'title': 3.0, 'artist': 2.0, 'album': 2.0};
+  static const _fitLabels = {
+    'title': 'Title',
+    'artist': 'Artist',
+    'album': 'Album',
+    'genre': 'Genre',
+  };
 
-  Map<String, double> _resolvedWidths(
-      TableConfig cfg, List<String> cols, double maxWidth) {
+  static String _cellText(Map<String, dynamic> s, String id) {
+    return switch (id) {
+      'title' => '${s['title'] ?? ''}',
+      'artist' => '${s['artist'] ?? ''}',
+      'album' => '${s['album'] ?? ''}',
+      'genre' => '${s['genre'] ?? ''}',
+      _ => '',
+    };
+  }
+
+  static double _textWidth(String text, TextStyle style) {
+    final tp = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.ltr,
+        maxLines: 1)
+      ..layout();
+    return tp.width;
+  }
+
+  Map<String, double> _resolvedWidths(TableConfig cfg, List<String> cols,
+      double maxWidth, List<Map<String, dynamic>> rows) {
     final base = <String, double>{for (final id in cols) id: _widthFor(cfg, id)};
-    if (!cfg.autoFit) return base;
+    if (cfg.autoFit) {
+      for (final id in cols) {
+        if (!_fitLabels.containsKey(id)) continue;
+        final headerStyle =
+            const TextStyle(fontSize: 13, fontWeight: FontWeight.bold);
+        var w = _textWidth(_fitLabels[id]!, headerStyle);
+        const cellStyle = TextStyle(fontSize: 14);
+        for (final s in rows) {
+          final cw = _textWidth(_cellText(s, id), cellStyle);
+          if (cw > w) w = cw;
+        }
+        if (id == 'title') w += 76;
+        base[id] = (w + 20).clamp(48.0, 480.0);
+      }
+    }
     var total = 0.0;
     for (var i = 0; i < cols.length; i++) {
       total += base[cols[i]]!;
@@ -1116,7 +1227,12 @@ class _SongTableState extends State<SongTable> {
       }
     }
 
-    final row = InkWell(
+    final row = GestureDetector(
+      onSecondaryTap: api == null
+          ? null
+          : () => showSongMenu(context,
+              song: s, onOpenAlbum: widget.onOpenAlbum),
+      child: InkWell(
       mouseCursor: SystemMouseCursors.click,
       hoverColor: cfg.hoverHighlight ? null : Colors.transparent,
       onTap: () => widget.onPlay(visible, visible.indexOf(s)),
@@ -1167,6 +1283,7 @@ class _SongTableState extends State<SongTable> {
           ],
         ),
       ),
+      ),
     );
     if (widget.onRemove == null) return row;
     return Dismissible(
@@ -1198,7 +1315,12 @@ class _SongTableState extends State<SongTable> {
       itemBuilder: (_, i) {
         final s = visible[i];
         final coverId = ((s['coverArt'] ?? s['albumId'] ?? s['id'])).toString();
-        return InkWell(
+        return GestureDetector(
+          onSecondaryTap: api == null
+              ? null
+              : () => showSongMenu(context,
+                  song: s, onOpenAlbum: widget.onOpenAlbum),
+          child: InkWell(
           mouseCursor: SystemMouseCursors.click,
           borderRadius: BorderRadius.circular(12),
           onTap: () => widget.onPlay(visible, i),
@@ -1235,6 +1357,7 @@ class _SongTableState extends State<SongTable> {
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall),
             ],
+          ),
           ),
         );
       },
@@ -1669,6 +1792,7 @@ class SongCollectionView extends StatelessWidget {
     this.pagination,
     this.onRemove,
     this.middle,
+    this.onOpenAlbum,
   });
 
   final String title;
@@ -1682,6 +1806,7 @@ class SongCollectionView extends StatelessWidget {
   final String? pagination;
   final Future<void> Function(Map<String, dynamic> song)? onRemove;
   final Widget? middle;
+  final void Function(Map<String, dynamic> album)? onOpenAlbum;
 
   @override
   Widget build(BuildContext context) {
@@ -1702,6 +1827,7 @@ class SongCollectionView extends StatelessWidget {
             pagination: pagination,
             onRemove: onRemove,
             onPlay: onPlay,
+            onOpenAlbum: onOpenAlbum,
           ),
         ),
       ],

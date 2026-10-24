@@ -7,7 +7,9 @@ import '../offline.dart';
 import 'widgets.dart';
 
 class HomeTab extends StatefulWidget {
-  const HomeTab({super.key});
+  const HomeTab({super.key, this.onOpenAlbum});
+
+  final void Function(Map<String, dynamic> album)? onOpenAlbum;
 
   @override
   State<HomeTab> createState() => _HomeTabState();
@@ -48,6 +50,7 @@ class _HomeTabState extends State<HomeTab> {
         showNumbers: true,
         onPlayAll: () => player.playSongs(songs),
         onPlay: (visible, start) => player.playSongs(visible, start: start),
+        onOpenAlbum: widget.onOpenAlbum,
       );
     }
     return ListView(
@@ -87,8 +90,7 @@ class _HomeTabState extends State<HomeTab> {
     required AsyncSnapshot<List<Map<String, dynamic>>> snap,
     required void Function(List<Map<String, dynamic>>) onPlayAll,
     Widget? trailing,
-  }) {
-    final player = context.watch<PlayerController>();
+  }) {    final player = context.watch<PlayerController>();
     if (snap.connectionState == ConnectionState.waiting) {
       return const Padding(
         padding: EdgeInsets.all(32),
@@ -122,6 +124,7 @@ class _HomeTabState extends State<HomeTab> {
                         SongRow(
                           song: songs[i],
                           onTap: () => player.playSongs(songs, start: i),
+                          onOpenAlbum: widget.onOpenAlbum,
                         ),
                   ],
                 ),

@@ -231,6 +231,14 @@ class SubsonicApi {
     return list.cast<Map<String, dynamic>>();
   }
 
+  Future<List<Map<String, dynamic>>> getSimilarSongs(String id,
+      {int count = 50}) async {
+    final sub =
+        await _get('getSimilarSongs.view', {'id': id, 'count': '$count'});
+    final list = (sub['similarSongs']?['song'] as List?) ?? [];
+    return list.cast<Map<String, dynamic>>();
+  }
+
   Future<List<Map<String, dynamic>>> getMusicFolders() async {
     final sub = await _get('getMusicFolders.view');
     final list = (sub['musicFolders']?['musicFolder'] as List?) ?? [];

@@ -164,7 +164,7 @@ class PlayerBar extends StatelessWidget {
                     tooltip: 'Previous',
                     icon: const Icon(Symbols.skip_previous),
                     onPressed: () => player.prev()),
-                _PlayButton(playing: playing, onTap: player.toggle),
+                OrbPlayButton(playing: playing, onTap: player.toggle),
                 IconButton(
                     mouseCursor: SystemMouseCursors.click,
                     tooltip: 'Next',
@@ -374,66 +374,6 @@ class PlayerBar extends StatelessWidget {
                   },
                 ),
               );
-  }
-}
-
-class _PlayButton extends StatefulWidget {
-  const _PlayButton({required this.playing, required this.onTap});
-
-  final bool playing;
-  final VoidCallback onTap;
-
-  @override
-  State<_PlayButton> createState() => _PlayButtonState();
-}
-
-class _PlayButtonState extends State<_PlayButton> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Tooltip(
-      message: widget.playing ? 'Pause' : 'Play',
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: AnimatedScale(
-            scale: _hover ? 1.1 : 1.0,
-            duration: const Duration(milliseconds: 140),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 140),
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _hover
-                    ? Color.lerp(scheme.primary, Colors.white, 0.22)
-                    : scheme.primary,
-                boxShadow: _hover
-                    ? [
-                        BoxShadow(
-                          color: scheme.primary.withValues(alpha: 0.55),
-                          blurRadius: 14,
-                          spreadRadius: 1,
-                        ),
-                      ]
-                    : null,
-              ),
-              child: Icon(
-                widget.playing ? Symbols.pause : Symbols.play_arrow,
-                color: scheme.onPrimary,
-                size: 24,
-                fill: 1.0,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 
