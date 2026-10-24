@@ -343,11 +343,15 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> stop() async {
-    if (engine == 'web') {
-      await _web.stop();
-    } else {
-      await _player.stop();
-    }
+    try {
+      if (engine == 'web') {
+        await _web.stop();
+        await _web.seek(Duration.zero);
+      } else {
+        await _player.stop();
+        await _player.seek(Duration.zero);
+      }
+    } catch (_) {}
     stateLabel = 'stopped';
     notifyListeners();
   }

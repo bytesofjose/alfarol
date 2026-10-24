@@ -23,7 +23,7 @@ import 'widgets/husky_mascot.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  print('alfarol build-20261024C starting'); // ignore: avoid_print
+  print('alfarol build-20261024D starting'); // ignore: avoid_print
   await windowManager.ensureInitialized();
   await windowManager.waitUntilReadyToShow(
     const WindowOptions(
@@ -337,6 +337,7 @@ class _ShellState extends State<Shell> {
   bool playlistsOpen = true;
   bool _forceExpanded = false;
   Map<String, dynamic>? _openPlaylist;
+  Map<String, dynamic>? _openAlbum;
   Future<List<Map<String, dynamic>>>? _playlistsFuture;
   final List<Section> _history = [Section.home];
   int _hi = 0;
@@ -444,7 +445,7 @@ class _ShellState extends State<Shell> {
   }
 
   void _goSection(Section s) {
-    if (s == section && _openPlaylist == null) return;
+    if (s == section && _openPlaylist == null && _openAlbum == null) return;
     setState(() {
       if (_hi < _history.length - 1) {
         _history.removeRange(_hi + 1, _history.length);
@@ -453,12 +454,17 @@ class _ShellState extends State<Shell> {
       _hi = _history.length - 1;
       section = s;
       _openPlaylist = null;
+      _openAlbum = null;
     });
   }
 
   void _goBack() {
     if (_openPlaylist != null) {
       setState(() => _openPlaylist = null);
+      return;
+    }
+    if (_openAlbum != null) {
+      setState(() => _openAlbum = null);
       return;
     }
     if (_hi > 0) {
@@ -477,6 +483,7 @@ class _ShellState extends State<Shell> {
         _hi++;
         section = _history[_hi];
         _openPlaylist = null;
+        _openAlbum = null;
       });
     }
   }
@@ -488,11 +495,18 @@ class _ShellState extends State<Shell> {
         child: SizedBox(
           width: 680,
           height: 560,
-          child: SearchPage(initial: q.isEmpty ? null : q),
+          child: SearchPage(
+              initial: q.isEmpty ? null : q,
+              onOpenAlbum: (a) => _openAlbumInline(a)),
         ),
       ),
     );
   }
+
+  void _openAlbumInline(Map<String, dynamic> a) => setState(() {
+        _openAlbum = (_openAlbum?['id'] == a['id']) ? null : a;
+        _openPlaylist = null;
+      });
 
   void openSettings() {
     showDialog(
@@ -579,6 +593,7 @@ class _ShellState extends State<Shell> {
                       onPlaylist: (p) => setState(() {
                         _openPlaylist =
                             (_openPlaylist?['id'] == p['id']) ? null : p;
+                        _openAlbum = null;
                       }),
                       openPlaylistId: _openPlaylist?['id'] as String?,
                       onPlaylistsChanged: _reloadPlaylists,
@@ -657,6 +672,14 @@ class _ShellState extends State<Shell> {
   }
 
   Widget _content() {
+    final openAlbum = _openAlbum;
+    if (openAlbum != null) {
+      return _AlbumInline(
+        key: ValueKey('album:${openAlbum['id']}'),
+        album: openAlbum,
+        onBack: () => setState(() => _openAlbum = null),
+      );
+    }
     final open = _openPlaylist;
     if (open != null) {
       return _PlaylistInline(
@@ -668,13 +691,14 @@ class _ShellState extends State<Shell> {
     return switch (section) {
       Section.home => const HomeTab(),
       Section.radio => const RadioTab(),
-      Section.folders => const FoldersTab(),
+      Section.folders => FoldersTab(onOpenAlbum: _openAlbumInline),
       Section.local => const LocalTab(),
       Section.songs => const SongsTab(),
       Section.favorites => const FavoritesTab(),
-      Section.albums => const AlbumsTab(),
-      Section.artists => const ArtistsTab(),
-      Section.search => SearchViewPage(onOpenSearch: _openSearch),
+      Section.albums => AlbumsTab(onOpen: _openAlbumInline),
+      Section.artists => ArtistsTab(onOpenAlbum: _openAlbumInline),
+      Section.search => SearchViewPage(
+          onOpenSearch: _openSearch, onOpenAlbum: _openAlbumInline),
       Section.settings => const SettingsPane(),
     };
   }
@@ -797,6 +821,107 @@ class _PlaylistInlineState extends State<_PlaylistInline> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _AlbumInline extends StatefulWidget {
+  const _AlbumInline({super.key, required this.album, required this.onBack});
+
+  final Map<String, dynamic> album;
+  final VoidCallback onBack;
+
+  @override
+  State<_AlbumInline> createState() => _AlbumInlineState();
+}
+
+class _AlbumInlineState extends State<_AlbumInline> {
+  late Future<List<Map<String, dynamic>>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = context
+        .read<PlayerController>()
+        .api!
+        .getAlbumSongs(widget.album['id'] as String);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final player = context.watch<PlayerController>();
+    final api = player.api!;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 12, 0),
+          child: Row(
+            children: [
+              IconButton(
+                mouseCursor: SystemMouseCursors.click,
+                tooltip: 'Back',
+                icon: const Icon(Symbols.arrow_back),
+                onPressed: widget.onBack,
+              ),
+              Expanded(
+                child: Text(
+                    '${widget.album['name'] ?? widget.album['title'] ?? 'Album'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: FutureBuilder<List<Map<String, dynamic>>>(
+            future: _future,
+            builder: (context, snap) {
+              if (snap.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snap.hasError) {
+                return Center(child: Text('Failed: ${snap.error}'));
+              }
+              final songs = snap.data ?? [];
+              final total = songs.fold(
+                  Duration.zero,
+                  (d, s) => d +
+                      Duration(
+                          seconds: ((s['duration'] ?? 0) as num).toInt()));
+              return SongCollectionView(
+                title:
+                    '${widget.album['name'] ?? widget.album['title'] ?? 'Album'}',
+                stats:
+                    '${widget.album['artist'] ?? ''} · ${songs.length} tracks · ${fmtDuration(total)}',
+                coverUrl: randomCover(api, songs,
+                    seed: 'album:${widget.album['id']}'.hashCode),
+                songs: songs,
+                showNumbers: true,
+                onPlayAll:
+                    songs.isEmpty ? null : () => player.playSongs(songs),
+                onDownloadAll: songs.isEmpty
+                    ? null
+                    : () async {
+                        final off = context.read<OfflineStore>();
+                        var n = 0;
+                        for (final s in songs) {
+                          if (await off.downloadTrack(api, s)) n++;
+                        }
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                              content: Text(
+                                  'Downloaded $n of ${songs.length} tracks')));
+                        }
+                      },
+                onPlay: (visible, start) =>
+                    player.playSongs(visible, start: start),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1801,6 +1926,33 @@ class _AppearanceSettings extends StatelessWidget {
             ),
           ),
         ],
+        const Divider(),
+        const Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Text('Codec badge',
+              style: TextStyle(fontWeight: FontWeight.bold)),
+        ),
+        SwitchListTile(
+          secondary: const Icon(Symbols.visibility),
+          title: const Text('Show badge in playbar'),
+          subtitle: const Text('Codec pill next to the now-playing title'),
+          value: store.badgePlaybar,
+          onChanged: (v) => store.setBadgePlaybar(v),
+        ),
+        SwitchListTile(
+          secondary: const Icon(Symbols.auto_awesome),
+          title: const Text('Shimmer sweep'),
+          subtitle: const Text('Animated shine (off = calm glow sweep)'),
+          value: store.badgeShimmer,
+          onChanged: (v) => store.setBadgeShimmer(v),
+        ),
+        SwitchListTile(
+          secondary: const Icon(Symbols.format_color_fill),
+          title: const Text('Solid background'),
+          subtitle: const Text('Filled pill (off = outline)'),
+          value: store.badgeSolid,
+          onChanged: (v) => store.setBadgeSolid(v),
+        ),
       ],
     );
   }

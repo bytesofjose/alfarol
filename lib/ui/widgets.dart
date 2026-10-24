@@ -143,20 +143,7 @@ class _FormatBadgeState extends State<FormatBadge>
   Widget build(BuildContext context) {
     final fmt = formatOf(widget.song);
     if (fmt.isEmpty) return const SizedBox.shrink();
-    final color = FormatBadge._colors[fmt.toLowerCase()] ??
-        Theme.of(context).colorScheme.outline;
-    final pill = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        border: Border.all(color: color.withValues(alpha: 0.7)),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(fmt,
-          style: Theme.of(context)
-              .textTheme
-              .labelSmall
-              ?.copyWith(fontWeight: FontWeight.bold, color: color)),
-    );
+    final pill = badgePill(context, widget.song);
     final ctl = _ctl;
     if (!widget.animated || ctl == null) {
       return Row(
@@ -166,6 +153,9 @@ class _FormatBadgeState extends State<FormatBadge>
           pill,
         ],
       );
+    }
+    if (context.watch<SettingsStore>().badgeShimmer) {
+      return ShimmerFormatBadge(song: widget.song);
     }
     return RepaintBoundary(
       child: AnimatedBuilder(
@@ -183,6 +173,38 @@ class _FormatBadgeState extends State<FormatBadge>
       ),
     );
   }
+}
+
+Widget badgePill(BuildContext context, Map<String, dynamic> song) {
+  final fmt = formatOf(song);
+  final color = FormatBadge._colors[fmt.toLowerCase()] ??
+      Theme.of(context).colorScheme.outline;
+  final solid = context.watch<SettingsStore>().badgeSolid;
+  if (solid) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(fmt,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).colorScheme.onPrimary)),
+    );
+  }
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    decoration: BoxDecoration(
+      border: Border.all(color: color.withValues(alpha: 0.7)),
+      borderRadius: BorderRadius.circular(4),
+    ),
+    child: Text(fmt,
+        style: Theme.of(context)
+            .textTheme
+            .labelSmall
+            ?.copyWith(fontWeight: FontWeight.bold, color: color)),
+  );
 }
 
 class _BadgeSheen extends CustomPainter {
@@ -244,18 +266,7 @@ class ShimmerFormatBadge extends StatelessWidget {
     if (fmt.isEmpty) return const SizedBox.shrink();
     final color = FormatBadge._colors[fmt.toLowerCase()] ??
         Theme.of(context).colorScheme.outline;
-    final pill = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        border: Border.all(color: color.withValues(alpha: 0.7)),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(fmt,
-          style: Theme.of(context)
-              .textTheme
-              .labelSmall
-              ?.copyWith(fontWeight: FontWeight.bold, color: color)),
-    );
+    final pill = badgePill(context, song);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -378,7 +389,8 @@ class SongRow extends StatelessWidget {
             mouseCursor: SystemMouseCursors.click,
             tooltip: starred ? 'Unlike' : 'Like',
             icon: Icon(starred ? Symbols.favorite : Symbols.favorite_border,
-                color: starred ? Colors.pinkAccent : null),
+                color: starred ? Colors.pinkAccent : null,
+                fill: starred ? 1.0 : 0.0),
             onPressed: api == null ? null : () => player.toggleStar(song),
           ),
         ],
@@ -1074,7 +1086,8 @@ class _SongTableState extends State<SongTable> {
             mouseCursor: SystemMouseCursors.click,
             tooltip: starred ? 'Unlike' : 'Like',
             icon: Icon(starred ? Symbols.favorite : Symbols.favorite_border,
-                color: starred ? Colors.pinkAccent : null),
+                color: starred ? Colors.pinkAccent : null,
+                fill: starred ? 1.0 : 0.0),
             onPressed: api == null ? null : () => player.toggleStar(s),
           );
         case 'more':
