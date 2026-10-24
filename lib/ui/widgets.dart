@@ -157,20 +157,12 @@ class _FormatBadgeState extends State<FormatBadge>
     if (context.watch<SettingsStore>().badgeShimmer) {
       return ShimmerFormatBadge(song: widget.song);
     }
-    return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: ctl,
-        builder: (context, _) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(' '),
-            CustomPaint(
-              foregroundPainter: _BadgeSheen(phase: ctl.value),
-              child: pill,
-            ),
-          ],
-        ),
-      ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text(' '),
+        pill,
+      ],
     );
   }
 }
@@ -189,8 +181,7 @@ Widget badgePill(BuildContext context, Map<String, dynamic> song) {
       ),
       child: Text(fmt,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).colorScheme.onPrimary)),
+              fontWeight: FontWeight.bold, color: Colors.white)),
     );
   }
   return Container(
@@ -207,6 +198,7 @@ Widget badgePill(BuildContext context, Map<String, dynamic> song) {
   );
 }
 
+// ignore: unused_element
 class _BadgeSheen extends CustomPainter {
   _BadgeSheen({required this.phase});
 
