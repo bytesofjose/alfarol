@@ -289,7 +289,6 @@ class _ShellState extends State<Shell> {
     'albums' => Section.albums,
     'artists' => Section.artists,
     'local' => Section.local,
-    'playlists' => Section.playlists,
     'radio' => Section.radio,
     'settings' => Section.settings,
     _ => Section.home,
