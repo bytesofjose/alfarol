@@ -18,7 +18,11 @@ ColorScheme schemeFor(AppThemeDef t, Brightness b) {
       (b == Brightness.dark && t.dark) || (b == Brightness.light && !t.dark);
   if (!native) return s;
   final on = s.onSurface;
+  final primaryOn =
+      t.seed.computeLuminance() > 0.5 ? Colors.black : t.bg;
   return s.copyWith(
+    primary: t.seed,
+    onPrimary: primaryOn,
     surface: t.bg,
     surfaceContainerLowest: Color.lerp(t.bg, on, 0.02),
     surfaceContainerLow: Color.lerp(t.bg, on, 0.05),

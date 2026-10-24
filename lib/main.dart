@@ -21,7 +21,7 @@ import 'ui/collections.dart';
 import 'ui/player_bar.dart';
 import 'widgets/husky_mascot.dart';
 
-const alfarolBuildTag = 'build-20261024J';
+const alfarolBuildTag = 'build-20261024K';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -969,9 +969,6 @@ class TopBar extends StatelessWidget {
       child: Container(
         height: 38,
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: Colors.grey)),
-        ),
         child: LayoutBuilder(
           builder: (context, cons) {
             final compact = cons.maxWidth < 900;
@@ -1507,12 +1504,9 @@ class Sidebar extends StatelessWidget {
           icon: Icon(icon),
           onPressed: () => onSection(s),
         );
-    return Container(
+    return SizedBox(
       width: collapsed ? 64 : 250,
-      decoration: const BoxDecoration(
-        border: Border(right: BorderSide(color: Colors.grey)),
-      ),
-        child: Column(
+      child: Column(
         children: [
           Container(
             color: Theme.of(context).colorScheme.surface,
