@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shimmer/shimmer.dart';
 import '../player/player_controller.dart';
 import '../settings.dart';
 import '../api/subsonic_api.dart';
@@ -230,6 +231,44 @@ class _BadgeSheen extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _BadgeSheen old) => old.phase != phase;
+}
+
+class ShimmerFormatBadge extends StatelessWidget {
+  const ShimmerFormatBadge({super.key, required this.song});
+
+  final Map<String, dynamic> song;
+
+  @override
+  Widget build(BuildContext context) {
+    final fmt = formatOf(song);
+    if (fmt.isEmpty) return const SizedBox.shrink();
+    final color = FormatBadge._colors[fmt.toLowerCase()] ??
+        Theme.of(context).colorScheme.outline;
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        border: Border.all(color: color.withValues(alpha: 0.7)),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(fmt,
+          style: Theme.of(context)
+              .textTheme
+              .labelSmall
+              ?.copyWith(fontWeight: FontWeight.bold, color: color)),
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text(' '),
+        Shimmer.fromColors(
+          baseColor: color,
+          highlightColor: Colors.white,
+          period: const Duration(milliseconds: 2800),
+          child: pill,
+        ),
+      ],
+    );
+  }
 }
 
 class HoverCover extends StatefulWidget {

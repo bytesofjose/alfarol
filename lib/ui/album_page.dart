@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../player/player_controller.dart';
@@ -30,7 +31,6 @@ class _AlbumPageState extends State<AlbumPage> {
     final player = context.watch<PlayerController>();
     final api = player.api!;
     return Scaffold(
-      appBar: AppBar(title: Text('${widget.album['name'] ?? widget.album['title'] ?? 'Album'}')),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _future,
         builder: (context, snap) {
@@ -41,7 +41,30 @@ class _AlbumPageState extends State<AlbumPage> {
           final songs = snap.data ?? [];
           final total = songs.fold(Duration.zero,
               (d, s) => d + Duration(seconds: ((s['duration'] ?? 0) as num).toInt()));
-          return SongCollectionView(
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 4, 12, 0),
+                child: Row(
+                  children: [
+                    IconButton(
+                      mouseCursor: SystemMouseCursors.click,
+                      tooltip: 'Back',
+                      icon: const Icon(Symbols.arrow_back),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                    Expanded(
+                      child: Text('${widget.album['name'] ?? widget.album['title'] ?? 'Album'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: SongCollectionView(
             title: '${widget.album['name'] ?? widget.album['title'] ?? 'Album'}',
             stats:
                 '${widget.album['artist'] ?? ''} · ${songs.length} tracks · ${fmtDuration(total)}',
@@ -65,6 +88,9 @@ class _AlbumPageState extends State<AlbumPage> {
                     }
                   },
             onPlay: (visible, start) => player.playSongs(visible, start: start),
+                ),
+              ),
+            ],
           );
         },
       ),
