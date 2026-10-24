@@ -109,8 +109,7 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
               const VerticalDivider(width: 1),
               Expanded(
                   child: _sel < 0
-                      ? const Center(
-                          child: Text('Hover an option to see more'))
+                      ? const SizedBox.shrink()
                       : _submenu(context, opts[_sel].label)),
           ],
         ),

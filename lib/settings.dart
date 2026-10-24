@@ -56,6 +56,7 @@ class TableConfig {
     this.sortColumn = 'none',
     this.sortAsc = true,
     Map<String, double>? widths,
+    List<String>? manualWidths,
     this.thumb = 'big',
   }) : columns = columns ??
             const ['index', 'cover', 'title', 'artist', 'album', 'year', 'genre', 'added', 'format', 'bitrate', 'duration', 'liked', 'more'],
@@ -75,7 +76,8 @@ class TableConfig {
           'duration': 52,
           'liked': 48,
           'more': 48,
-        };
+        },
+       manualWidths = manualWidths ?? [];
   String display;
   String pagination;
   int pageSize;
@@ -91,6 +93,7 @@ class TableConfig {
   String sortColumn;
   bool sortAsc;
   Map<String, double> widths;
+  List<String> manualWidths;
   String thumb;
 
   Map<String, dynamic> toJson() => {
@@ -109,6 +112,7 @@ class TableConfig {
     'sortColumn': sortColumn,
     'sortAsc': sortAsc,
     'widths': widths,
+    'manualWidths': manualWidths,
     'thumb': thumb,
   };
 
@@ -127,10 +131,13 @@ class TableConfig {
         columns: ((j['columns'] as List?) ?? const ['index', 'cover', 'title', 'artist', 'album', 'year', 'format', 'bitrate', 'duration', 'liked'])
             .map((e) => '$e')
             .toList(),
-        sortColumn: '${j['sortColumn'] ?? 'none'}',
-        sortAsc: j['sortAsc'] ?? true,
-        widths: ((j['widths'] as Map?) ?? {}).map(
+    sortColumn: '${j['sortColumn'] ?? 'none'}',
+    sortAsc: j['sortAsc'] ?? true,
+    widths: ((j['widths'] as Map?) ?? {}).map(
             (k, v) => MapEntry('$k', ((v as num?) ?? 48).toDouble())),
+    manualWidths: ((j['manualWidths'] as List?) ?? [])
+        .map((e) => '$e')
+        .toList(),
         thumb: '${j['thumb'] ?? 'big'}',
       );
 }

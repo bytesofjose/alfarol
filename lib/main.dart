@@ -21,7 +21,7 @@ import 'ui/collections.dart';
 import 'ui/player_bar.dart';
 import 'widgets/husky_mascot.dart';
 
-const alfarolBuildTag = 'build-20261024H';
+const alfarolBuildTag = 'build-20261024I';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -104,11 +104,13 @@ class AlfarolApp extends StatelessWidget {
     final seed = store.appTheme.seed;
     final light = ThemeData(
       useMaterial3: true,
+      dividerColor: Colors.grey,
       colorScheme:
           ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.light),
     );
     final dark = ThemeData(
       useMaterial3: true,
+      dividerColor: Colors.grey,
       colorScheme:
           ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark),
     );
