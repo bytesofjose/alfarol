@@ -942,14 +942,15 @@ class _SongTableState extends State<SongTable> {
     context.read<SettingsStore>().saveTable();
   }
 
-  Widget _resizeHandle(TableConfig cfg, String id) {
+  Widget _resizeHandle(TableConfig cfg, String id, double current) {
     return Positioned(
       right: 0,
       top: 0,
       bottom: 0,
       child: GestureDetector(
         onHorizontalDragUpdate: (d) {
-          cfg.widths[id] = _widthFor(cfg, id) + d.delta.dx;
+          final base = cfg.manualWidths.contains(id) ? _widthFor(cfg, id) : current;
+          cfg.widths[id] = base + d.delta.dx;
           if (!cfg.manualWidths.contains(id)) cfg.manualWidths.add(id);
           context.read<SettingsStore>().saveTable();
           setState(() {});
@@ -1020,7 +1021,7 @@ class _SongTableState extends State<SongTable> {
         return Stack(
           children: [
             SizedBox(width: w, child: headerLabel),
-            _resizeHandle(cfg, id),
+            _resizeHandle(cfg, id, w),
           ],
         );
       }
@@ -1048,7 +1049,7 @@ class _SongTableState extends State<SongTable> {
       return Stack(
         children: [
           SizedBox(width: w, child: target),
-          _resizeHandle(cfg, id),
+          _resizeHandle(cfg, id, widths[id] ?? _widthFor(cfg, id)),
         ],
       );
     }

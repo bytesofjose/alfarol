@@ -21,7 +21,7 @@ import 'ui/collections.dart';
 import 'ui/player_bar.dart';
 import 'widgets/husky_mascot.dart';
 
-const alfarolBuildTag = 'build-20261024I';
+const alfarolBuildTag = 'build-20261024J';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -101,18 +101,15 @@ class AlfarolApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = context.watch<SettingsStore>();
-    final seed = store.appTheme.seed;
     final light = ThemeData(
       useMaterial3: true,
       dividerColor: Colors.grey,
-      colorScheme:
-          ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.light),
+      colorScheme: schemeFor(store.appTheme, Brightness.light),
     );
     final dark = ThemeData(
       useMaterial3: true,
       dividerColor: Colors.grey,
-      colorScheme:
-          ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark),
+      colorScheme: schemeFor(store.appTheme, Brightness.dark),
     );
     final mode = switch (store.themeMode) {
       ThemeMode.light => ThemeMode.light,
@@ -577,52 +574,50 @@ class _ShellState extends State<Shell> {
       backgroundColor: store.glass ? Colors.transparent : null,
       body: Container(
         decoration: glassDecor,
-        child: Column(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            TopBar(
-              onSettings: openSettings,
-              onSwitchServer: _switchServer,
-              nowPlaying: _nowPlaying,
-            ),
+            if (wide)
+              Sidebar(
+                section: section,
+                collapsed: sidebarCollapsed,
+                onFold: () => setState(() => _forceExpanded = true),
+                playlistsFuture: _playlistsFuture,
+                playlistsOpen: playlistsOpen,
+                onTogglePlaylists: () =>
+                    setState(() => playlistsOpen = !playlistsOpen),
+                onSection: _goSection,
+                onPlaylist: (p) => setState(() {
+                  _openPlaylist =
+                      (_openPlaylist?['id'] == p['id']) ? null : p;
+                  _openAlbum = null;
+                }),
+                openPlaylistId: _openPlaylist?['id'] as String?,
+                onPlaylistsChanged: _reloadPlaylists,
+                searchCtl: searchCtl,
+                onSearch: _openSearch,
+                onBack: _goBack,
+                onForward: _goForward,
+                canBack: _hi > 0,
+                canForward: _hi < _history.length - 1,
+              ),
             Expanded(
-              child: Row(
+              child: Column(
                 children: [
-                  if (wide)
-                    Sidebar(
-                      section: section,
-                      collapsed: sidebarCollapsed,
-                      onFold: () => setState(() => _forceExpanded = true),
-                      playlistsFuture: _playlistsFuture,
-                      playlistsOpen: playlistsOpen,
-                      onTogglePlaylists: () =>
-                          setState(() => playlistsOpen = !playlistsOpen),
-                      onSection: _goSection,
-                      onPlaylist: (p) => setState(() {
-                        _openPlaylist =
-                            (_openPlaylist?['id'] == p['id']) ? null : p;
-                        _openAlbum = null;
-                      }),
-                      openPlaylistId: _openPlaylist?['id'] as String?,
-                      onPlaylistsChanged: _reloadPlaylists,
-                      searchCtl: searchCtl,
-                      onSearch: _openSearch,
-                      onBack: _goBack,
-                      onForward: _goForward,
-                      canBack: _hi > 0,
-                      canForward: _hi < _history.length - 1,
-                    ),
+                  TopBar(
+                    onSettings: openSettings,
+                    onSwitchServer: _switchServer,
+                    nowPlaying: _nowPlaying,
+                  ),
                   Expanded(
                     child: KeyedSubtree(
                       key: ValueKey(_libraryKey),
                       child: _content(),
                     ),
                   ),
-                ],
-              ),
-            ),
-            const PlayerBar(),
-            if (!wide)
-              NavigationBar(
+                  const PlayerBar(),
+                  if (!wide)
+                    NavigationBar(
                 selectedIndex: [
                   Section.home,
                   Section.search,
@@ -672,6 +667,9 @@ class _ShellState extends State<Shell> {
                       label: 'Local'),
                 ],
               ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -1873,7 +1871,7 @@ class _SchemeCard extends StatelessWidget {
   final VoidCallback onTap;
 
   static ColorScheme _scheme(AppThemeDef t, Brightness b) =>
-      ColorScheme.fromSeed(seedColor: t.seed, brightness: b);
+      schemeFor(t, b);
 
   Widget _swatches(ColorScheme s, String tag) {
     return Row(
