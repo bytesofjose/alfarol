@@ -32,7 +32,7 @@ class _SongsTabState extends State<SongsTab> {
       return api.getRandomSongs(size: 100);
     });
     if (Platform.environment['ALFAROL_AUTOPLAY'] == '1') {
-      _future!.then((songs) async {
+      _future.then((songs) async {
         if (!mounted || songs.isEmpty) return;
         final player = context.read<PlayerController>();
         await player.setVolume(0);
