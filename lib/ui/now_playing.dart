@@ -103,9 +103,9 @@ class NowPlayingPage extends StatelessWidget {
             if (song != null && song['album'] != null) Text(song['album']),
             const SizedBox(height: 8),
             StreamBuilder<Duration>(
-              stream: player.raw.stream.position,
+              stream: player.positionStream,
               builder: (context, posSnap) => StreamBuilder<Duration?>(
-                stream: player.raw.stream.duration,
+                stream: player.durationStream,
                 builder: (context, durSnap) {
                   final pos = posSnap.data ?? Duration.zero;
                   final dur = durSnap.data ?? Duration.zero;

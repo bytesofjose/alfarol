@@ -146,6 +146,7 @@ class SettingsStore extends ChangeNotifier {
   static const _kBarStyle = 'alfarol.barStyle';
   static const _kOffline = 'alfarol.offline';
   static const _kTable = 'alfarol.table';
+  static const _kEngine = 'alfarol.playerEngine';
 
   ThemeMode themeMode = ThemeMode.system;
   int maxBitrate = 0;
@@ -155,6 +156,7 @@ class SettingsStore extends ChangeNotifier {
   double glassBlur = 12.0;
   String barStyle = 'classic';
   bool offlineMode = false;
+  String playerEngine = 'web';
   TableConfig table = TableConfig();
 
   AppThemeDef get appTheme =>
@@ -175,6 +177,7 @@ class SettingsStore extends ChangeNotifier {
     glassBlur = prefs.getDouble(_kGlassBlur) ?? 12.0;
     barStyle = prefs.getString(_kBarStyle) ?? 'classic';
     offlineMode = prefs.getBool(_kOffline) ?? false;
+    playerEngine = prefs.getString(_kEngine) ?? 'web';
     final tj = prefs.getString(_kTable);
     if (tj != null) {
       try {
@@ -223,6 +226,13 @@ class SettingsStore extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kBarStyle, v);
+  }
+
+  Future<void> setPlayerEngine(String v) async {
+    playerEngine = (v == 'mpv') ? 'mpv' : 'web';
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kEngine, playerEngine);
   }
 
   Future<void> setOfflineMode(bool v) async {

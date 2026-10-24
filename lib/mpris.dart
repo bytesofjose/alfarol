@@ -16,6 +16,7 @@ class MprisService {
 
   String _lastStatus = '';
   String _lastTrackKey = '';
+  int _lastDurUs = -1;
   double _lastVolume = -1;
   bool _lastShuffle = false;
   String _lastLoop = '';
@@ -55,7 +56,10 @@ class MprisService {
     }
     final trackKey =
         '${_player.currentSong?['id']}:${_player.radioLabel ?? ''}';
-    if (trackKey != _lastTrackKey) {
+    final durUs = _player.durationNow.inMicroseconds;
+    final durKnown = durUs > 0 && _lastDurUs <= 0;
+    _lastDurUs = durUs;
+    if (trackKey != _lastTrackKey || durKnown) {
       _lastTrackKey = trackKey;
       obj.emitPropertiesChanged(
         'org.mpris.MediaPlayer2.Player',
@@ -126,7 +130,7 @@ class _MprisObject extends DBusObject {
 
   Map<String, DBusValue> get metadataMap {
     final song = player.currentSong;
-    final dur = player.raw.state.duration;
+    final dur = player.durationNow;
     final m = <String, DBusValue>{
       'mpris:trackid': DBusObjectPath(_trackId),
       'mpris:length': DBusInt64(dur.inMicroseconds),
@@ -180,7 +184,7 @@ class _MprisObject extends DBusObject {
   }
 
   DBusValue _playerProp(String name) {
-    final pos = player.raw.state.position;
+    final pos = player.positionNow;
     switch (name) {
       case 'PlaybackStatus':
         return DBusString(playbackStatus);
@@ -387,7 +391,7 @@ class _MprisObject extends DBusObject {
         if (player.stateLabel != 'playing') await player.toggle();
       case 'Seek':
         final offset = (call.values[0] as DBusInt64).value;
-        final pos = player.raw.state.position;
+        final pos = player.positionNow;
         await player.seek(pos + Duration(microseconds: offset));
       case 'SetPosition':
         final pos = (call.values[1] as DBusInt64).value;
