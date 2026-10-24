@@ -140,6 +140,81 @@ class FormatBadge extends StatelessWidget {
   }
 }
 
+class MetalCodecBadge extends StatefulWidget {
+  const MetalCodecBadge({super.key, required this.codec});
+
+  final String codec;
+
+  @override
+  State<MetalCodecBadge> createState() => _MetalCodecBadgeState();
+}
+
+class _MetalCodecBadgeState extends State<MetalCodecBadge>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctl = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 2200))
+      ..repeat();
+  }
+
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.codec.isEmpty) return const SizedBox.shrink();
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _ctl,
+        builder: (context, _) {
+          final p = (_ctl.value * 1.4 - 0.2).clamp(0.0, 1.0);
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .outline
+                      .withValues(alpha: 0.7)),
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                stops: [
+                  0.0,
+                  (p - 0.18).clamp(0.0, 1.0),
+                  p,
+                  (p + 0.18).clamp(0.0, 1.0),
+                  1.0,
+                ],
+                colors: const [
+                  Color(0xFF8E8E93),
+                  Color(0xFFAEAEB2),
+                  Color(0xFFFFFFFF),
+                  Color(0xFFAEAEB2),
+                  Color(0xFF8E8E93),
+                ],
+              ),
+            ),
+            child: Text(widget.codec,
+                style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF2C2C2E))),
+          );
+        },
+      ),
+    );
+  }
+}
+
 class HoverCover extends StatefulWidget {
   const HoverCover({
     super.key,
@@ -686,6 +761,35 @@ class _SongTableState extends State<SongTable> {
     context.read<SettingsStore>().saveTable();
   }
 
+  Widget _resizeHandle(TableConfig cfg, String id) {
+    return Positioned(
+      right: 0,
+      top: 0,
+      bottom: 0,
+      child: GestureDetector(
+        onHorizontalDragUpdate: (d) {
+          cfg.widths[id] = _widthFor(cfg, id) + d.delta.dx;
+          context.read<SettingsStore>().saveTable();
+          setState(() {});
+        },
+        onHorizontalDragEnd: (_) =>
+            context.read<SettingsStore>().saveTable(),
+        child: MouseRegion(
+          cursor: SystemMouseCursors.resizeColumn,
+          child: Container(
+            width: 9,
+            alignment: Alignment.centerRight,
+            child: Container(
+              width: 1,
+              height: 18,
+              color: Theme.of(context).dividerColor,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _headerCells(BuildContext context, TableConfig cfg,
       List<String> cols, Map<String, double> widths) {
     Widget label(String id, String text) {
@@ -731,7 +835,12 @@ class _SongTableState extends State<SongTable> {
           ? Center(child: label(id, def.label))
           : label(id, def.label);
       if (id == 'index' || id == 'cover' || id == 'more' || id == 'liked') {
-        return SizedBox(width: _widthFor(cfg, id), child: headerLabel);
+        return Stack(
+          children: [
+            SizedBox(width: w, child: headerLabel),
+            _resizeHandle(cfg, id),
+          ],
+        );
       }
       final drag = Draggable<String>(
         data: id,
@@ -757,32 +866,7 @@ class _SongTableState extends State<SongTable> {
       return Stack(
         children: [
           SizedBox(width: w, child: target),
-          Positioned(
-            right: 0,
-            top: 0,
-            bottom: 0,
-            child: GestureDetector(
-              onHorizontalDragUpdate: (d) {
-                cfg.widths[id] = _widthFor(cfg, id) + d.delta.dx;
-                context.read<SettingsStore>().saveTable();
-                setState(() {});
-              },
-              onHorizontalDragEnd: (_) =>
-                  context.read<SettingsStore>().saveTable(),
-              child: MouseRegion(
-                cursor: SystemMouseCursors.resizeColumn,
-                child: Container(
-                  width: 9,
-                  alignment: Alignment.centerRight,
-                  child: Container(
-                    width: 1,
-                    height: 18,
-                    color: Theme.of(context).dividerColor,
-                  ),
-                ),
-              ),
-            ),
-          ),
+          _resizeHandle(cfg, id),
         ],
       );
     }
