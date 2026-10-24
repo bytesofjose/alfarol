@@ -103,8 +103,7 @@ class PlayerBar extends StatelessWidget {
                                         fontWeight: FontWeight.w600)),
                               ),
                               if (song != null) ...[
-                                const SizedBox(width: 6),
-                                MetalCodecBadge(codec: codecOf(song)),
+                                FormatBadge(song: song, animated: true),
                               ],
                             ],
                           ),
@@ -417,6 +416,7 @@ class _PlayButtonState extends State<_PlayButton> {
                 widget.playing ? Symbols.pause : Symbols.play_arrow,
                 color: scheme.onPrimary,
                 size: 24,
+                fill: 1.0,
               ),
             ),
           ),

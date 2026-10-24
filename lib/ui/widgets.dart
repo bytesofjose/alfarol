@@ -101,10 +101,11 @@ class Cover extends StatelessWidget {
   }
 }
 
-class FormatBadge extends StatelessWidget {
-  const FormatBadge({super.key, required this.song});
+class FormatBadge extends StatefulWidget {
+  const FormatBadge({super.key, required this.song, this.animated = false});
 
   final Map<String, dynamic> song;
+  final bool animated;
 
   static const _colors = {
     'flac': Color(0xFFD4A017),
@@ -114,99 +115,77 @@ class FormatBadge extends StatelessWidget {
   };
 
   @override
-  Widget build(BuildContext context) {
-    final fmt = formatOf(song);
-    if (fmt.isEmpty) return const SizedBox.shrink();
-    final color =
-        _colors[fmt.toLowerCase()] ?? Theme.of(context).colorScheme.outline;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Text(' '),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(
-            border: Border.all(color: color.withValues(alpha: 0.7)),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Text(fmt,
-              style: Theme.of(context)
-                  .textTheme
-                  .labelSmall
-                  ?.copyWith(fontWeight: FontWeight.bold, color: color)),
-        ),
-      ],
-    );
-  }
+  State<FormatBadge> createState() => _FormatBadgeState();
 }
 
-class MetalCodecBadge extends StatefulWidget {
-  const MetalCodecBadge({super.key, required this.codec});
-
-  final String codec;
-
-  @override
-  State<MetalCodecBadge> createState() => _MetalCodecBadgeState();
-}
-
-class _MetalCodecBadgeState extends State<MetalCodecBadge>
+class _FormatBadgeState extends State<FormatBadge>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _ctl;
+  AnimationController? _ctl;
 
   @override
   void initState() {
     super.initState();
-    _ctl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 3700))
-      ..repeat(reverse: true);
+    if (widget.animated) {
+      _ctl = AnimationController(
+          vsync: this, duration: const Duration(milliseconds: 2800))
+        ..repeat();
+    }
   }
 
   @override
   void dispose() {
-    _ctl.dispose();
+    _ctl?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.codec.isEmpty) return const SizedBox.shrink();
-    final color = FormatBadge._colors[widget.codec.toLowerCase()] ??
+    final fmt = formatOf(widget.song);
+    if (fmt.isEmpty) return const SizedBox.shrink();
+    final color = FormatBadge._colors[fmt.toLowerCase()] ??
         Theme.of(context).colorScheme.outline;
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        border: Border.all(color: color.withValues(alpha: 0.7)),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(fmt,
+          style: Theme.of(context)
+              .textTheme
+              .labelSmall
+              ?.copyWith(fontWeight: FontWeight.bold, color: color)),
+    );
+    final ctl = _ctl;
+    if (!widget.animated || ctl == null) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(' '),
+          pill,
+        ],
+      );
+    }
     return RepaintBoundary(
       child: AnimatedBuilder(
-        animation: _ctl,
-        builder: (context, _) {
-          final v = _ctl.value;
-          final phase = v + 0.05 * _sin(v * 4 * 3.14159265);
-          return CustomPaint(
-            foregroundPainter: _SheenPainter(phase: phase),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                border: Border.all(color: color.withValues(alpha: 0.7)),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(widget.codec,
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelSmall
-                      ?.copyWith(fontWeight: FontWeight.bold, color: color)),
+        animation: ctl,
+        builder: (context, _) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(' '),
+            CustomPaint(
+              foregroundPainter: _BadgeSheen(phase: ctl.value),
+              child: pill,
             ),
-          );
-        },
+          ],
+        ),
       ),
     );
   }
-
-  double _sin(double x) {
-    final y = x % (2 * 3.14159265);
-    final y2 = y * y;
-    return y - y2 * y / 6 + y2 * y2 * y / 120;
-  }
 }
 
-class _SheenPainter extends CustomPainter {
-  _SheenPainter({required this.phase});
+class _BadgeSheen extends CustomPainter {
+  _BadgeSheen({required this.phase});
 
   final double phase;
 
@@ -217,25 +196,23 @@ class _SheenPainter extends CustomPainter {
         1, 1, size.width - 1, size.height - 1, const Radius.circular(3)));
     for (final line in [0, 1]) {
       final paint = Paint()
-        ..color = Colors.white.withValues(alpha: line == 0 ? 0.85 : 0.45)
+        ..color = Colors.white.withValues(alpha: line == 0 ? 0.85 : 0.4)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = line == 0 ? 1.6 : 1.1
+        ..strokeWidth = line == 0 ? 1.6 : 1.0
         ..strokeCap = StrokeCap.round
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5);
       final path = Path();
       var first = true;
       for (var x = -4.0; x <= size.width + 4; x += 2) {
+        final u = x / size.width;
         final y = size.height * 0.5 +
             size.height *
                 0.30 *
                 (0.7 *
-                        _sin(x / size.width * 2 * 3.14159265 * 1.5 +
-                            phase * 2 * 3.14159265) +
+                        _sin(2 * 3.14159265 * (2 * u + phase) + line * 1.2) +
                     0.3 *
-                        _sin(x / size.width * 2 * 3.14159265 * 3.0 -
-                            phase * 2 * 3.14159265 +
-                            1.4 +
-                            line * 1.1));
+                        _sin(2 * 3.14159265 * (4 * u - phase) +
+                            line * 2.1));
         if (first) {
           path.moveTo(x, y);
           first = false;
@@ -255,7 +232,7 @@ class _SheenPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _SheenPainter old) => old.phase != phase;
+  bool shouldRepaint(covariant _BadgeSheen old) => old.phase != phase;
 }
 
 class HoverCover extends StatefulWidget {
