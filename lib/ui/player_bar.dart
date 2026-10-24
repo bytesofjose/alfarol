@@ -56,14 +56,16 @@ class PlayerBar extends StatelessWidget {
         color: store.glass
             ? Theme.of(context).colorScheme.surface.withValues(alpha: store.glassOpacity)
             : Theme.of(context).colorScheme.surface,
-        border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
+        border: const Border(top: BorderSide(color: Colors.grey)),
       ),
-      child: Row(
+      child: IntrinsicHeight(
+        child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
             flex: 3,
-            child: Container(
+            child: FractionallySizedBox(
+              heightFactor: 0.9,
               alignment: Alignment.centerLeft,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -121,35 +123,13 @@ class PlayerBar extends StatelessWidget {
                                     .textTheme
                                     .bodySmall
                                     ?.copyWith(fontSize: 13)),
-                            if (song != null)
-                              IconButton(
-                                mouseCursor: SystemMouseCursors.click,
-                                tooltip: starred ? 'Unlike' : 'Like',
-                                visualDensity: VisualDensity.compact,
-                                style: IconButton.styleFrom(
-                                  minimumSize: const Size(28, 28),
-                                  padding: EdgeInsets.zero,
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                ),
-                                icon: Icon(
-                                    starred
-                                        ? Symbols.favorite
-                                        : Symbols.favorite_border,
-                                    size: 18,
-                                    color: starred
-                                        ? Colors.pinkAccent
-                                        : null,
-                                    fill: starred ? 1.0 : 0.0),
-                                onPressed: () => player.toggleStar(song),
-                              ),
                           ],
                         ],
                       ),
                     ),
                   ],
                 ),
-                  ),
+              ),
               ),
         Expanded(
           flex: 4,
@@ -242,6 +222,20 @@ class PlayerBar extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.end,
                     crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
+                        if (song != null)
+                          IconButton(
+                            mouseCursor: SystemMouseCursors.click,
+                            tooltip: starred ? 'Unlike' : 'Like',
+                            icon: Icon(
+                                starred
+                                    ? Symbols.favorite
+                                    : Symbols.favorite_border,
+                                color: starred
+                                    ? Colors.pinkAccent
+                                    : null,
+                                fill: starred ? 1.0 : 0.0),
+                            onPressed: () => player.toggleStar(song),
+                          ),
                         if (song != null && api != null)
                           IconButton(
                             mouseCursor: SystemMouseCursors.click,
@@ -312,7 +306,8 @@ class PlayerBar extends StatelessWidget {
                     ),
                   ),
                 ),
-              ],
+                ],
+              ),
             ),
         );
   }

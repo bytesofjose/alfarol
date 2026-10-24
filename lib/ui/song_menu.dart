@@ -63,7 +63,7 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
                 itemBuilder: (_, i) {
                   final o = opts[i];
                   return MouseRegion(
-                    onEnter: (_) {
+                    onHover: (_) {
                       if (o.sub && _sel != i) setState(() => _sel = i);
                     },
                     child: ListTile(
