@@ -99,8 +99,9 @@ class PlayerBar extends StatelessWidget {
                                             fontSize: 15,
                                             fontWeight: FontWeight.w600))
                                     : _MarqueeTitle(
-                                        text:
+                                        text: _cut15(
                                             '${song?['title'] ?? ''}'),
+                                      ),
                               ),
                               if (song != null && store.badgePlaybar) ...[
                                 FormatBadge(song: song, animated: true),
@@ -374,6 +375,11 @@ class _MarqueeTitleState extends State<_MarqueeTitle> {
     });
   }
 }
+
+  String _cut15(String t) {
+    final c = t.characters;
+    return c.length > 15 ? '${c.take(15)}…' : t;
+  }
 
   Widget _timeLabel(BuildContext context, bool position) {    final player = context.watch<PlayerController>();
     return StreamBuilder<Duration>(

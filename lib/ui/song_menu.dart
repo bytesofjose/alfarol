@@ -31,6 +31,7 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
   int _sel = -1;
   bool _armed = false;
   Timer? _closeTimer;
+  Timer? _hoverTimer;
 
   @override
   void initState() {
@@ -43,7 +44,15 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
   @override
   void dispose() {
     _closeTimer?.cancel();
+    _hoverTimer?.cancel();
     super.dispose();
+  }
+
+  void _openHover(int i) {
+    _hoverTimer?.cancel();
+    _hoverTimer = Timer(const Duration(milliseconds: 150), () {
+      if (mounted && _armed) setState(() => _sel = i);
+    });
   }
 
   void _cancelClose() {
@@ -79,10 +88,14 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
     ];
     return Dialog(
       child: SizedBox(
-        width: 420,
+        width: 620,
         height: 440,
-        child: _sel < 0
-            ? ListView.builder(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 250,
+              child: ListView.builder(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 itemCount: opts.length,
                 itemBuilder: (_, i) {
@@ -91,9 +104,14 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
                     onHover: (_) {
                       if (!_armed) return;
                       _cancelClose();
-                      if (o.sub && _sel != i) setState(() => _sel = i);
+                      if (o.sub && _sel != i) {
+                        _openHover(i);
+                      } else if (!o.sub) {
+                        _hoverTimer?.cancel();
+                      }
                     },
                     onExit: (_) {
+                      _hoverTimer?.cancel();
                       if (o.sub) _scheduleClose();
                     },
                     child: ListTile(
@@ -124,27 +142,20 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
                     ),
                   );
                 },
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ListTile(
-                    mouseCursor: SystemMouseCursors.click,
-                    dense: true,
-                    leading: const Icon(Symbols.arrow_back, size: 20),
-                    title: Text(opts[_sel].label,
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
-                    onTap: () {
-                      _cancelClose();
-                      setState(() => _sel = -1);
-                    },
-                  ),
-                  const Divider(height: 1),
-                  Expanded(
-                    child: _submenu(context, opts[_sel].label),
-                  ),
-                ],
               ),
+            ),
+            if (_sel >= 0) ...[
+              const VerticalDivider(width: 1),
+              Expanded(
+                child: MouseRegion(
+                  onEnter: (_) => _cancelClose(),
+                  onExit: (_) => setState(() => _sel = -1),
+                  child: _submenu(context, opts[_sel].label),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
