@@ -98,10 +98,21 @@ class PlayerBar extends StatelessWidget {
                                         style: TextStyle(
                                             fontSize: 15,
                                             fontWeight: FontWeight.w600))
-                                    : _MarqueeTitle(
-                                        text: _cut15(
-                                            '${song?['title'] ?? ''}'),
-                                      ),
+                                    : Builder(builder: (context) {
+                                        final title =
+                                            '${song?['title'] ?? ''}';
+                                        if (title.characters.length > 25) {
+                                          return _MarqueeTitle(
+                                              text: title, always: true);
+                                        }
+                                        return Text(title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                                fontSize: 15,
+                                                fontWeight:
+                                                    FontWeight.w600));
+                                      }),
                               ),
                               if (song != null && store.badgePlaybar) ...[
                                 FormatBadge(song: song, animated: true),
@@ -314,9 +325,10 @@ class PlayerBar extends StatelessWidget {
 }
 
 class _MarqueeTitle extends StatefulWidget {
-  const _MarqueeTitle({required this.text});
+  const _MarqueeTitle({required this.text, this.always = false});
 
   final String text;
+  final bool always;
 
   @override
   State<_MarqueeTitle> createState() => _MarqueeTitleState();
@@ -359,7 +371,11 @@ class _MarqueeTitleState extends State<_MarqueeTitle> {
           textDirection: TextDirection.ltr,
           maxLines: 1)
         ..layout();
-      if (tp.width <= cons.maxWidth || cons.maxWidth <= 0) {
+      if (!widget.always && tp.width <= cons.maxWidth) {
+        return Text(widget.text,
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+      }
+      if (cons.maxWidth <= 0) {
         return Text(widget.text,
             maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
       }
@@ -375,11 +391,6 @@ class _MarqueeTitleState extends State<_MarqueeTitle> {
     });
   }
 }
-
-  String _cut15(String t) {
-    final c = t.characters;
-    return c.length > 25 ? '${c.take(25)}…' : t;
-  }
 
   Widget _timeLabel(BuildContext context, bool position) {    final player = context.watch<PlayerController>();
     return StreamBuilder<Duration>(
