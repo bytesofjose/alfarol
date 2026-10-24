@@ -93,7 +93,8 @@ Future<bool> _takeInstanceLock() async {
   }
 }
 
-class AlfarolApp extends StatelessWidget {  const AlfarolApp({super.key});
+class AlfarolApp extends StatelessWidget {
+  const AlfarolApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -101,11 +102,13 @@ class AlfarolApp extends StatelessWidget {  const AlfarolApp({super.key});
     final seed = store.appTheme.seed;
     final light = ThemeData(
       useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.light),
+      colorScheme:
+          ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.light),
     );
     final dark = ThemeData(
       useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark),
+      colorScheme:
+          ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark),
     );
     final mode = switch (store.themeMode) {
       ThemeMode.light => ThemeMode.light,
@@ -203,9 +206,10 @@ class _ConnectPageState extends State<ConnectPage> {
       }
       controller.attach(api);
       if (!mounted) return;
-      final host = Uri.tryParse(server.text.trim())?.host ?? server.text.trim();      final store = context.read<ServerStore>();
-      final existing = store.servers.where(
-          (s) => s.baseUrl == server.text.trim() && s.username == user.text.trim());
+      final host = Uri.tryParse(server.text.trim())?.host ?? server.text.trim();
+      final store = context.read<ServerStore>();
+      final existing = store.servers.where((s) =>
+          s.baseUrl == server.text.trim() && s.username == user.text.trim());
       if (existing.isEmpty) {
         await store.add(ServerProfile(
           id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -250,17 +254,27 @@ class _ConnectPageState extends State<ConnectPage> {
               children: [
                 const Center(child: HuskyMascot(size: 120, happy: true)),
                 const SizedBox(height: 12),
-                const Center(child: Text('Alfarol', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold))),
+                const Center(
+                    child: Text('Alfarol',
+                        style: TextStyle(
+                            fontSize: 28, fontWeight: FontWeight.bold))),
                 const SizedBox(height: 4),
                 const Center(child: Text('Your husky DJ is ready')),
                 const SizedBox(height: 24),
-                TextField(controller: server, decoration: const InputDecoration(labelText: 'Server URL', border: OutlineInputBorder())),
+                TextField(
+                    controller: server,
+                    decoration: const InputDecoration(
+                        labelText: 'Server URL', border: OutlineInputBorder())),
                 const SizedBox(height: 12),
-                TextField(controller: user, decoration: const InputDecoration(labelText: 'Username', border: OutlineInputBorder())),
+                TextField(
+                    controller: user,
+                    decoration: const InputDecoration(
+                        labelText: 'Username', border: OutlineInputBorder())),
                 const SizedBox(height: 12),
                 TextField(
                   controller: pass,
-                  decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(
+                      labelText: 'Password', border: OutlineInputBorder()),
                   obscureText: true,
                   onSubmitted: (_) => _connect(),
                 ),
@@ -297,7 +311,18 @@ class _ConnectPageState extends State<ConnectPage> {
 
 // ---------- Shell: sidebar + topbar + bottom bar ----------
 
-enum Section { home, radio, folders, local, songs, favorites, albums, artists, search, settings }
+enum Section {
+  home,
+  radio,
+  folders,
+  local,
+  songs,
+  favorites,
+  albums,
+  artists,
+  search,
+  settings
+}
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -310,7 +335,7 @@ class _ShellState extends State<Shell> {
   Section section = Section.home;
   final searchCtl = TextEditingController();
   bool playlistsOpen = true;
-  bool collapsed = false;
+  bool _forceExpanded = false;
   Future<List<Map<String, dynamic>>>? _playlistsFuture;
   final List<Section> _history = [Section.home];
   int _hi = 0;
@@ -325,23 +350,28 @@ class _ShellState extends State<Shell> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-            title: Text('Connect to ${p.name}'),
-            content: TextField(
-              controller: passCtl,
-              decoration: const InputDecoration(labelText: 'Password'),
-              obscureText: true,
-              autofocus: true,
-              onSubmitted: (_) => Navigator.pop(ctx, true),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Connect')),
-            ],
+          title: Text('Connect to ${p.name}'),
+          content: TextField(
+            controller: passCtl,
+            decoration: const InputDecoration(labelText: 'Password'),
+            obscureText: true,
+            autofocus: true,
+            onSubmitted: (_) => Navigator.pop(ctx, true),
           ),
-        );
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Connect')),
+          ],
+        ),
+      );
       if (ok != true) return;
     }
-    final api = SubsonicApi(baseUrl: p.baseUrl, username: p.username, password: passCtl.text);
+    final api = SubsonicApi(
+        baseUrl: p.baseUrl, username: p.username, password: passCtl.text);
     final okPing = await api.ping();
     if (!mounted) return;
     if (!okPing) {
@@ -371,10 +401,12 @@ class _ShellState extends State<Shell> {
     super.initState();
     _reloadPlaylists();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<PlayerController>().setMaxBitrate(
-          context.read<SettingsStore>().maxBitrate);
-      context.read<PlayerController>().setEngine(
-          context.read<SettingsStore>().playerEngine);
+      context
+          .read<PlayerController>()
+          .setMaxBitrate(context.read<SettingsStore>().maxBitrate);
+      context
+          .read<PlayerController>()
+          .setEngine(context.read<SettingsStore>().playerEngine);
       context.read<PlayerController>().localPathFor =
           (id) => context.read<OfflineStore>().pathFor(id);
       _pollNowPlaying();
@@ -442,8 +474,18 @@ class _ShellState extends State<Shell> {
     }
   }
 
-  void _openSearch(String q) => Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => SearchPage(initial: q.isEmpty ? null : q)));
+  void _openSearch(String q) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        child: SizedBox(
+          width: 680,
+          height: 560,
+          child: SearchPage(initial: q.isEmpty ? null : q),
+        ),
+      ),
+    );
+  }
 
   void openSettings() {
     showDialog(
@@ -481,7 +523,14 @@ class _ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.of(context).size.width > 800;
+    final w = MediaQuery.of(context).size.width;
+    final wide = w > 700;
+    if (w >= 1100 && _forceExpanded) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _forceExpanded) setState(() => _forceExpanded = false);
+      });
+    }
+    final sidebarCollapsed = w < 1100 && !_forceExpanded;
     final store = context.watch<SettingsStore>();
     final glassDecor = store.glass
         ? BoxDecoration(
@@ -489,7 +538,8 @@ class _ShellState extends State<Shell> {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                store.appTheme.seed.withValues(alpha: 0.35 * store.glassOpacity + 0.1),
+                store.appTheme.seed
+                    .withValues(alpha: 0.35 * store.glassOpacity + 0.1),
                 Theme.of(context).colorScheme.surface,
               ],
             ),
@@ -512,14 +562,16 @@ class _ShellState extends State<Shell> {
                   if (wide)
                     Sidebar(
                       section: section,
-                      collapsed: collapsed,
-                      onFold: () => setState(() => collapsed = !collapsed),
+                      collapsed: sidebarCollapsed,
+                      onFold: () => setState(() => _forceExpanded = true),
                       playlistsFuture: _playlistsFuture,
                       playlistsOpen: playlistsOpen,
-                      onTogglePlaylists: () => setState(() => playlistsOpen = !playlistsOpen),
+                      onTogglePlaylists: () =>
+                          setState(() => playlistsOpen = !playlistsOpen),
                       onSection: _goSection,
                       onPlaylist: (p) => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => PlaylistPage(playlist: p))),
+                          MaterialPageRoute(
+                              builder: (_) => PlaylistPage(playlist: p))),
                       onPlaylistsChanged: _reloadPlaylists,
                       searchCtl: searchCtl,
                       onSearch: _openSearch,
@@ -540,19 +592,53 @@ class _ShellState extends State<Shell> {
             const PlayerBar(),
             if (!wide)
               NavigationBar(
-                selectedIndex: [Section.home, Section.search, Section.songs, Section.favorites, Section.albums, Section.artists, Section.local]
-                    .indexOf(section)
-                    .clamp(0, 6),
-                onDestinationSelected: (i) => _goSection(
-                    [Section.home, Section.search, Section.songs, Section.favorites, Section.albums, Section.artists, Section.local][i]),
+                selectedIndex: [
+                  Section.home,
+                  Section.search,
+                  Section.songs,
+                  Section.favorites,
+                  Section.albums,
+                  Section.artists,
+                  Section.local
+                ].indexOf(section).clamp(0, 6),
+                onDestinationSelected: (i) => _goSection([
+                  Section.home,
+                  Section.search,
+                  Section.songs,
+                  Section.favorites,
+                  Section.albums,
+                  Section.artists,
+                  Section.local
+                ][i]),
                 destinations: const [
-                  NavigationDestination(icon: Icon(Symbols.home), selectedIcon: Icon(Symbols.home), label: 'Home'),
-                  NavigationDestination(icon: Icon(Symbols.search), selectedIcon: Icon(Symbols.search), label: 'Search'),
-                  NavigationDestination(icon: Icon(Symbols.music_note), selectedIcon: Icon(Symbols.music_note), label: 'Songs'),
-                  NavigationDestination(icon: Icon(Symbols.favorite), selectedIcon: Icon(Symbols.favorite), label: 'Fav'),
-                  NavigationDestination(icon: Icon(Symbols.album), selectedIcon: Icon(Symbols.album), label: 'Albums'),
-                  NavigationDestination(icon: Icon(Symbols.artist), selectedIcon: Icon(Symbols.artist), label: 'Artists'),
-                  NavigationDestination(icon: Icon(Symbols.computer), selectedIcon: Icon(Symbols.computer), label: 'Local'),
+                  NavigationDestination(
+                      icon: Icon(Symbols.home),
+                      selectedIcon: Icon(Symbols.home),
+                      label: 'Home'),
+                  NavigationDestination(
+                      icon: Icon(Symbols.search),
+                      selectedIcon: Icon(Symbols.search),
+                      label: 'Search'),
+                  NavigationDestination(
+                      icon: Icon(Symbols.music_note),
+                      selectedIcon: Icon(Symbols.music_note),
+                      label: 'Songs'),
+                  NavigationDestination(
+                      icon: Icon(Symbols.favorite),
+                      selectedIcon: Icon(Symbols.favorite),
+                      label: 'Fav'),
+                  NavigationDestination(
+                      icon: Icon(Symbols.album),
+                      selectedIcon: Icon(Symbols.album),
+                      label: 'Albums'),
+                  NavigationDestination(
+                      icon: Icon(Symbols.artist),
+                      selectedIcon: Icon(Symbols.artist),
+                      label: 'Artists'),
+                  NavigationDestination(
+                      icon: Icon(Symbols.computer),
+                      selectedIcon: Icon(Symbols.computer),
+                      label: 'Local'),
                 ],
               ),
           ],
@@ -600,7 +686,7 @@ class TopBar extends StatelessWidget {
         : (player.radioLabel ?? '');
     return DragToMoveArea(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
         decoration: BoxDecoration(
           border:
               Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
@@ -608,183 +694,194 @@ class TopBar extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: nowStr.isEmpty
-                  ? const SizedBox.shrink()
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Symbols.music_note,
-                            size: 16,
-                            color:
-                                Theme.of(context).colorScheme.primary),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(nowStr,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w600)),
-                        ),
-                      ],
-                    ),
-            ),
-          ),
-          if (nowPlaying.isNotEmpty) ...[
-            MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: () => showDialog(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: Text('Now playing (${nowPlaying.length})'),
-                    content: SizedBox(
-                      width: 420,
-                      child: Column(
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: nowStr.isEmpty
+                    ? const SizedBox.shrink()
+                    : Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          for (final e in nowPlaying)
-                            ListTile(
-                              dense: true,
-                              leading: const CircleAvatar(
-                                backgroundColor: Colors.green,
-                                radius: 6,
-                              ),
-                              title: Text('${e['title'] ?? '?'}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis),
-                              subtitle: Text(
-                                  '${e['username'] ?? e['user'] ?? '?'} · ${e['artist'] ?? ''}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis),
-                            ),
+                          Icon(Symbols.music_note,
+                              size: 16,
+                              color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(nowStr,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600)),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+            if (nowPlaying.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: GestureDetector(
+                    onTap: () => showDialog(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: Text('Now playing (${nowPlaying.length})'),
+                        content: SizedBox(
+                          width: 420,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (final e in nowPlaying)
+                                ListTile(
+                                  dense: true,
+                                  leading: const CircleAvatar(
+                                    backgroundColor: Colors.green,
+                                    radius: 6,
+                                  ),
+                                  title: Text('${e['title'] ?? '?'}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis),
+                                  subtitle: Text(
+                                      '${e['username'] ?? e['user'] ?? '?'} · ${e['artist'] ?? ''}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis),
+                                ),
+                            ],
+                          ),
+                        ),
+                        actions: [
+                          TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              child: const Text('Close')),
                         ],
                       ),
                     ),
-                    actions: [
-                      TextButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          child: const Text('Close')),
-                    ],
-                  ),
-                ),
-                child: Tooltip(
-                  message:
-                      '${nowPlaying.length} live session${nowPlaying.length == 1 ? '' : 's'}',
-                  child: Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: Colors.greenAccent.shade400,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.greenAccent.withValues(alpha: 0.9),
-                          blurRadius: 8,
-                          spreadRadius: 2,
+                    child: Tooltip(
+                      message:
+                          '${nowPlaying.length} live session${nowPlaying.length == 1 ? '' : 's'}',
+                      child: Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: Colors.greenAccent.shade400,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.greenAccent.withValues(alpha: 0.9),
+                              blurRadius: 8,
+                              spreadRadius: 2,
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-          ],
-          MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: PopupMenuButton<String>(
-              tooltip: 'Library source',
-            child: Chip(
-              avatar: CircleAvatar(
-                  child: Text(
-                      (current?.name.isNotEmpty == true ? current!.name[0] : 'N')
-                          .toUpperCase(),
-                      style: const TextStyle(fontSize: 12))),
-              label: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(current?.name ?? 'server'),
-                  const Icon(Symbols.arrow_drop_down, size: 18),
-                ],
-              ),
-            ),
-            onSelected: (v) async {
-              if (v == '__manage__') {
-                if (context.mounted) {
-                  await showDialog(
-                      context: context,
-                      builder: (_) => const ManageServersDialog());
-                }
-                return;
-              }
-              final p = servers.servers.where((s) => s.id == v);
-              if (p.isNotEmpty) await onSwitchServer(p.first);
-            },
-            itemBuilder: (_) => [
-              for (final s in servers.servers)
-                PopupMenuItem(
-                  value: s.id,
-                  child: Row(
-                    children: [
-                      if (s.id == servers.currentId)
-                        const Icon(Symbols.check, size: 18),
-                      if (s.id == servers.currentId) const SizedBox(width: 6),
-                      Expanded(child: Text('${s.name} (${s.username})')),
-                    ],
-                  ),
-                ),
-              const PopupMenuDivider(),
-              const PopupMenuItem(
-                value: '__manage__',
-                child: Row(children: [
-                  Icon(Symbols.settings, size: 18),
-                  SizedBox(width: 6),
-                  Text('Manage servers…'),
-                ]),
-              ),
+              const SizedBox(width: 8),
             ],
-          ),
-          ),
-          IconButton(
-            mouseCursor: SystemMouseCursors.click,
-            icon: const Icon(Symbols.settings),
-            tooltip: 'Settings',
-            onPressed: onSettings,
-          ),
-          const SizedBox(width: 4),
-          Container(
-            width: 1,
-            height: 20,
-            color: Theme.of(context).dividerColor,
-          ),
-          const SizedBox(width: 4),
-          IconButton(
-            mouseCursor: SystemMouseCursors.click,
-            icon: const Icon(Symbols.remove),
-            tooltip: 'Minimize',
-            onPressed: () => windowManager.minimize(),
-          ),
-          IconButton(
-            mouseCursor: SystemMouseCursors.click,
-            icon: const Icon(Symbols.crop_square),
-            tooltip: 'Maximize',
-            onPressed: () async {
-              if (await windowManager.isMaximized()) {
-                await windowManager.unmaximize();
-              } else {
-                await windowManager.maximize();
-              }
-            },
-          ),
-          IconButton(
-            mouseCursor: SystemMouseCursors.click,
-            icon: const Icon(Symbols.close),
-            tooltip: 'Close',
-            onPressed: () => windowManager.close(),
-          ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: PopupMenuButton<String>(
+                  tooltip: 'Library source',
+                  child: Chip(
+                    avatar: CircleAvatar(
+                        child: Text(
+                            (current?.name.isNotEmpty == true
+                                    ? current!.name[0]
+                                    : 'N')
+                                .toUpperCase(),
+                            style: const TextStyle(fontSize: 12))),
+                    label: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(current?.name ?? 'server'),
+                        const Icon(Symbols.arrow_drop_down, size: 18),
+                      ],
+                    ),
+                  ),
+                  onSelected: (v) async {
+                    if (v == '__manage__') {
+                      if (context.mounted) {
+                        await showDialog(
+                            context: context,
+                            builder: (_) => const ManageServersDialog());
+                      }
+                      return;
+                    }
+                    final p = servers.servers.where((s) => s.id == v);
+                    if (p.isNotEmpty) await onSwitchServer(p.first);
+                  },
+                  itemBuilder: (_) => [
+                    for (final s in servers.servers)
+                      PopupMenuItem(
+                        value: s.id,
+                        child: Row(
+                          children: [
+                            if (s.id == servers.currentId)
+                              const Icon(Symbols.check, size: 18),
+                            if (s.id == servers.currentId)
+                              const SizedBox(width: 6),
+                            Expanded(child: Text('${s.name} (${s.username})')),
+                          ],
+                        ),
+                      ),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem(
+                      value: '__manage__',
+                      child: Row(children: [
+                        Icon(Symbols.settings, size: 18),
+                        SizedBox(width: 6),
+                        Text('Manage servers…'),
+                      ]),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: IconButton(
+                mouseCursor: SystemMouseCursors.click,
+                icon: const Icon(Symbols.settings),
+                tooltip: 'Settings',
+                onPressed: onSettings,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Container(
+              width: 1,
+              height: 20,
+              color: Theme.of(context).dividerColor,
+            ),
+            const SizedBox(width: 4),
+            IconButton(
+              mouseCursor: SystemMouseCursors.click,
+              icon: const Icon(Symbols.remove),
+              tooltip: 'Minimize',
+              onPressed: () => windowManager.minimize(),
+            ),
+            IconButton(
+              mouseCursor: SystemMouseCursors.click,
+              icon: const Icon(Symbols.crop_square),
+              tooltip: 'Maximize',
+              onPressed: () async {
+                if (await windowManager.isMaximized()) {
+                  await windowManager.unmaximize();
+                } else {
+                  await windowManager.maximize();
+                }
+              },
+            ),
+            IconButton(
+              mouseCursor: SystemMouseCursors.click,
+              icon: const Icon(Symbols.close),
+              tooltip: 'Close',
+              onPressed: () => windowManager.close(),
+            ),
           ],
         ),
       ),
@@ -800,9 +897,11 @@ class ManageServersDialog extends StatefulWidget {
 }
 
 class _ManageServersDialogState extends State<ManageServersDialog> {
-  Future<void> _edit(BuildContext context, ServerStore store, ServerProfile? p) async {
+  Future<void> _edit(
+      BuildContext context, ServerStore store, ServerProfile? p) async {
     final name = TextEditingController(text: p?.name ?? '');
-    final url = TextEditingController(text: p?.baseUrl ?? 'http://YOUR-SERVER:4533');
+    final url =
+        TextEditingController(text: p?.baseUrl ?? 'http://YOUR-SERVER:4533');
     final user = TextEditingController(text: p?.username ?? '');
     final pass = TextEditingController(text: p?.password ?? '');
     String? error;
@@ -814,10 +913,19 @@ class _ManageServersDialogState extends State<ManageServersDialog> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: name, decoration: const InputDecoration(labelText: 'Name')),
-              TextField(controller: url, decoration: const InputDecoration(labelText: 'Server URL')),
-              TextField(controller: user, decoration: const InputDecoration(labelText: 'Username')),
-              TextField(controller: pass, decoration: const InputDecoration(labelText: 'Password'), obscureText: true),
+              TextField(
+                  controller: name,
+                  decoration: const InputDecoration(labelText: 'Name')),
+              TextField(
+                  controller: url,
+                  decoration: const InputDecoration(labelText: 'Server URL')),
+              TextField(
+                  controller: user,
+                  decoration: const InputDecoration(labelText: 'Username')),
+              TextField(
+                  controller: pass,
+                  decoration: const InputDecoration(labelText: 'Password'),
+                  obscureText: true),
               if (error != null) ...[
                 const SizedBox(height: 8),
                 Text(error!, style: const TextStyle(color: Colors.red)),
@@ -838,8 +946,12 @@ class _ManageServersDialogState extends State<ManageServersDialog> {
                   if (okPing && ctx.mounted) Navigator.pop(ctx, true);
                 },
                 child: const Text('Test')),
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Save')),
           ],
         ),
       ),
@@ -848,7 +960,9 @@ class _ManageServersDialogState extends State<ManageServersDialog> {
     if (p == null) {
       await store.add(ServerProfile(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
-        name: name.text.trim().isEmpty ? Uri.tryParse(url.text.trim())?.host ?? 'server' : name.text.trim(),
+        name: name.text.trim().isEmpty
+            ? Uri.tryParse(url.text.trim())?.host ?? 'server'
+            : name.text.trim(),
         baseUrl: url.text.trim(),
         username: user.text.trim(),
         password: pass.text.isEmpty ? null : pass.text,
@@ -870,7 +984,7 @@ class _ManageServersDialogState extends State<ManageServersDialog> {
         children: [
           const Expanded(child: Text('Servers')),
           IconButton(
-            mouseCursor: SystemMouseCursors.click,
+              mouseCursor: SystemMouseCursors.click,
               tooltip: 'Close',
               icon: const Icon(Symbols.close),
               onPressed: () => Navigator.pop(context)),
@@ -883,19 +997,22 @@ class _ManageServersDialogState extends State<ManageServersDialog> {
           children: [
             for (final s in store.servers)
               ListTile(
-                leading: CircleAvatar(child: Text(s.name.isNotEmpty ? s.name[0].toUpperCase() : '?')),
+                leading: CircleAvatar(
+                    child: Text(
+                        s.name.isNotEmpty ? s.name[0].toUpperCase() : '?')),
                 title: Text(s.name),
-                subtitle: Text('${s.username}@${Uri.tryParse(s.baseUrl)?.host ?? s.baseUrl}'),
+                subtitle: Text(
+                    '${s.username}@${Uri.tryParse(s.baseUrl)?.host ?? s.baseUrl}'),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      mouseCursor: SystemMouseCursors.click,
+                        mouseCursor: SystemMouseCursors.click,
                         tooltip: 'Edit',
                         icon: const Icon(Symbols.edit),
                         onPressed: () => _edit(context, store, s)),
                     IconButton(
-                      mouseCursor: SystemMouseCursors.click,
+                        mouseCursor: SystemMouseCursors.click,
                         tooltip: 'Delete',
                         icon: const Icon(Symbols.delete),
                         onPressed: () => store.remove(s.id)),
@@ -938,8 +1055,7 @@ class _PlaylistThumbState extends State<_PlaylistThumb> {
       try {
         final api = context.read<PlayerController>().api!;
         final pl = await api.getPlaylist(widget.playlistId);
-        return ((pl['entry'] as List?) ?? [])
-            .cast<Map<String, dynamic>>();
+        return ((pl['entry'] as List?) ?? []).cast<Map<String, dynamic>>();
       } catch (_) {
         return <Map<String, dynamic>>[];
       }
@@ -965,8 +1081,7 @@ class _PlaylistThumbState extends State<_PlaylistThumb> {
           final pool = list.isEmpty ? songs : list;
           final pick = pool[(base + k * 7) % pool.length];
           return api.coverUrl(
-              ((pick['coverArt'] ?? pick['albumId'] ?? pick['id']))
-                  .toString(),
+              ((pick['coverArt'] ?? pick['albumId'] ?? pick['id'])).toString(),
               size: 100);
         }
 
@@ -976,8 +1091,7 @@ class _PlaylistThumbState extends State<_PlaylistThumb> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(
-                      color: Theme.of(context).colorScheme.surface,
-                      width: 2),
+                      color: Theme.of(context).colorScheme.surface, width: 2),
                 ),
                 child: Cover(url: urlFor(k), size: 24, radius: 4),
               ),
@@ -1033,7 +1147,8 @@ class Sidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme;
-    Widget item(Section s, IconData icon, String label, {String? tooltip}) => ListTile(
+    Widget item(Section s, IconData icon, String label, {String? tooltip}) =>
+        ListTile(
           mouseCursor: SystemMouseCursors.click,
           dense: true,
           selected: section == s,
@@ -1047,7 +1162,9 @@ class Sidebar extends StatelessWidget {
     Widget railBtn(Section s, IconData icon, String label) => IconButton(
           tooltip: label,
           style: section == s
-              ? IconButton.styleFrom(backgroundColor: color.primaryContainer.withValues(alpha: 0.4))
+              ? IconButton.styleFrom(
+                  backgroundColor:
+                      color.primaryContainer.withValues(alpha: 0.4))
               : null,
           icon: Icon(icon),
           onPressed: () => onSection(s),
@@ -1055,7 +1172,8 @@ class Sidebar extends StatelessWidget {
     return Container(
       width: collapsed ? 64 : 250,
       decoration: BoxDecoration(
-        border: Border(right: BorderSide(color: Theme.of(context).dividerColor)),
+        border:
+            Border(right: BorderSide(color: Theme.of(context).dividerColor)),
       ),
       child: Column(
         children: [
@@ -1104,25 +1222,17 @@ class Sidebar extends StatelessWidget {
                     ],
                   ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: Row(
-              mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.end,
-              children: [
-                IconButton(
-                  mouseCursor: SystemMouseCursors.click,
-                  tooltip: collapsed ? 'Expand sidebar' : 'Collapse sidebar',
-                  icon: Icon(collapsed ? Symbols.menu : Symbols.menu_open),
-                  onPressed: onFold,
-                ),
-              ],
-            ),
-          ),
           Expanded(
             child: collapsed
                 ? ListView(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     children: [
+                      IconButton(
+                        mouseCursor: SystemMouseCursors.click,
+                        tooltip: 'Expand sidebar',
+                        icon: const Icon(Symbols.menu_open),
+                        onPressed: onFold,
+                      ),
                       railBtn(Section.home, Symbols.home, 'Home'),
                       railBtn(Section.radio, Symbols.radio, 'Radio'),
                       railBtn(Section.folders, Symbols.folder, 'Folders'),
@@ -1139,7 +1249,8 @@ class Sidebar extends StatelessWidget {
                     children: [
                       const Padding(
                         padding: EdgeInsets.fromLTRB(12, 4, 12, 4),
-                        child: Text('Discover', style: TextStyle(fontWeight: FontWeight.bold)),
+                        child: Text('Discover',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
                       ),
                       item(Section.home, Symbols.home, 'Home'),
                       item(Section.radio, Symbols.radio, 'Radio'),
@@ -1147,7 +1258,8 @@ class Sidebar extends StatelessWidget {
                       item(Section.local, Symbols.computer, 'Local'),
                       const Padding(
                         padding: EdgeInsets.fromLTRB(12, 12, 12, 4),
-                        child: Text('My Music', style: TextStyle(fontWeight: FontWeight.bold)),
+                        child: Text('My Music',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
                       ),
                       item(Section.songs, Symbols.music_note, 'Songs'),
                       item(Section.favorites, Symbols.favorite, 'Favorites'),
@@ -1156,7 +1268,8 @@ class Sidebar extends StatelessWidget {
                       ListTile(
                         dense: true,
                         leading: const Icon(Symbols.library_music),
-                        title: const Text('Playlists', style: TextStyle(fontWeight: FontWeight.bold)),
+                        title: const Text('Playlists',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -1165,7 +1278,8 @@ class Sidebar extends StatelessWidget {
                               tooltip: 'New playlist',
                               icon: const Icon(Symbols.add, size: 18),
                               onPressed: () async {
-                                final api = context.read<PlayerController>().api!;
+                                final api =
+                                    context.read<PlayerController>().api!;
                                 final name = TextEditingController();
                                 final ok = await showDialog<bool>(
                                   context: context,
@@ -1173,14 +1287,17 @@ class Sidebar extends StatelessWidget {
                                     title: const Text('New playlist'),
                                     content: TextField(
                                         controller: name,
-                                        decoration: const InputDecoration(labelText: 'Name'),
+                                        decoration: const InputDecoration(
+                                            labelText: 'Name'),
                                         autofocus: true),
                                     actions: [
                                       TextButton(
-                                          onPressed: () => Navigator.pop(ctx, false),
+                                          onPressed: () =>
+                                              Navigator.pop(ctx, false),
                                           child: const Text('Cancel')),
                                       FilledButton(
-                                          onPressed: () => Navigator.pop(ctx, true),
+                                          onPressed: () =>
+                                              Navigator.pop(ctx, true),
                                           child: const Text('Create')),
                                     ],
                                   ),
@@ -1194,9 +1311,10 @@ class Sidebar extends StatelessWidget {
                             IconButton(
                               mouseCursor: SystemMouseCursors.click,
                               tooltip: playlistsOpen ? 'Collapse' : 'Expand',
-                              icon: Icon(playlistsOpen
-                                  ? Symbols.expand_less
-                                  : Symbols.expand_more,
+                              icon: Icon(
+                                  playlistsOpen
+                                      ? Symbols.expand_less
+                                      : Symbols.expand_more,
                                   size: 18),
                               onPressed: onTogglePlaylists,
                             ),
@@ -1211,13 +1329,14 @@ class Sidebar extends StatelessWidget {
                             return Column(
                               children: [
                                 for (final p in lists)
-                  ListTile(
-                    mouseCursor: SystemMouseCursors.click,
-                    dense: true,
-                    leading: _PlaylistThumb(
-                        playlistId: p['id'] as String),
+                                  ListTile(
+                                    mouseCursor: SystemMouseCursors.click,
+                                    dense: true,
+                                    leading: _PlaylistThumb(
+                                        playlistId: p['id'] as String),
                                     title: Text('${p['name'] ?? '?'}',
-                                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis),
                                     onTap: () => onPlaylist(p),
                                   ),
                               ],
@@ -1276,7 +1395,12 @@ class _PlaybackSettings extends StatelessWidget {
     final player = context.watch<PlayerController>();
     final store = context.watch<SettingsStore>();
     final offline = context.watch<OfflineStore>();
-    const options = {0: 'Original', 128: '128 kbps', 192: '192 kbps', 320: '320 kbps'};
+    const options = {
+      0: 'Original',
+      128: '128 kbps',
+      192: '192 kbps',
+      320: '320 kbps'
+    };
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 24, 16),
       children: [
@@ -1285,10 +1409,18 @@ class _PlaybackSettings extends StatelessWidget {
           title: const Text('Player bar look'),
           subtitle: SegmentedButton<String>(
             segments: const [
-              ButtonSegment(value: 'classic', icon: Icon(Symbols.linear_scale), label: Text('Classic')),
-              ButtonSegment(value: 'wave', icon: Icon(Symbols.waves), label: Text('Wave')),
               ButtonSegment(
-                  value: 'waveform', icon: Icon(Symbols.graphic_eq), label: Text('Waveform')),
+                  value: 'classic',
+                  icon: Icon(Symbols.linear_scale),
+                  label: Text('Classic')),
+              ButtonSegment(
+                  value: 'wave',
+                  icon: Icon(Symbols.waves),
+                  label: Text('Wave')),
+              ButtonSegment(
+                  value: 'waveform',
+                  icon: Icon(Symbols.graphic_eq),
+                  label: Text('Waveform')),
             ],
             selected: {store.barStyle},
             onSelectionChanged: (v) => store.setBarStyle(v.first),
@@ -1297,7 +1429,8 @@ class _PlaybackSettings extends StatelessWidget {
         ListTile(
           leading: const Icon(Symbols.play_arrow),
           title: const Text('Player engine'),
-          subtitle: const Text('Web streams like a browser, mpv is the native player'),
+          subtitle: const Text(
+              'Web streams like a browser, mpv is the native player'),
           trailing: DropdownButton<String>(
             value: store.playerEngine,
             items: const [
@@ -1383,7 +1516,8 @@ class _AppearanceSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = context.watch<SettingsStore>();
-    Widget opt(ThemeMode mode, IconData icon, String label) => RadioGroup<ThemeMode>(
+    Widget opt(ThemeMode mode, IconData icon, String label) =>
+        RadioGroup<ThemeMode>(
           groupValue: store.themeMode,
           onChanged: (v) {
             if (v != null) store.setThemeMode(v);
@@ -1486,8 +1620,10 @@ class _AccountSettings extends StatelessWidget {
                     : null,
                 child: Text(s.name.isNotEmpty ? s.name[0].toUpperCase() : '?')),
             title: Text(s.name),
-            subtitle: Text('${s.username}@${Uri.tryParse(s.baseUrl)?.host ?? s.baseUrl}'),
-            trailing: s.id == servers.currentId ? const Icon(Symbols.check) : null,
+            subtitle: Text(
+                '${s.username}@${Uri.tryParse(s.baseUrl)?.host ?? s.baseUrl}'),
+            trailing:
+                s.id == servers.currentId ? const Icon(Symbols.check) : null,
             onTap: () {},
           ),
         Align(
@@ -1495,14 +1631,16 @@ class _AccountSettings extends StatelessWidget {
           child: OutlinedButton.icon(
             onPressed: () async {
               await showDialog(
-                  context: context, builder: (_) => const ManageServersDialog());
+                  context: context,
+                  builder: (_) => const ManageServersDialog());
             },
             icon: const Icon(Symbols.settings),
             label: const Text('Manage servers…'),
           ),
         ),
         const Divider(),
-        const Text('This device', style: TextStyle(fontWeight: FontWeight.bold)),
+        const Text('This device',
+            style: TextStyle(fontWeight: FontWeight.bold)),
         if (local.folders.isEmpty)
           const ListTile(
               leading: Icon(Symbols.computer),
@@ -1526,7 +1664,8 @@ class _AccountSettings extends StatelessWidget {
                   hintText: '~/Music',
                   labelText: 'Music folder',
                   border: OutlineInputBorder(),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 ),
               ),
             ),
@@ -1551,7 +1690,8 @@ class _AccountSettings extends StatelessWidget {
         ListTile(
           leading: const Icon(Symbols.dns),
           title: const Text('Active connection'),
-          subtitle: Text('${api?.username ?? ''}@${Uri.tryParse(api?.baseUrl ?? '')?.host ?? ''}'),
+          subtitle: Text(
+              '${api?.username ?? ''}@${Uri.tryParse(api?.baseUrl ?? '')?.host ?? ''}'),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
@@ -1586,7 +1726,8 @@ class _AboutSettings extends StatelessWidget {
         Center(child: HuskyMascot(size: 96, happy: true)),
         SizedBox(height: 12),
         Center(
-          child: Text('Alfarol 0.1.0', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          child: Text('Alfarol 0.1.0',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         ),
         Center(child: Text('Personal Navidrome/Subsonic player')),
         SizedBox(height: 12),

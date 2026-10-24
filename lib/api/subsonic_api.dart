@@ -79,6 +79,34 @@ class SubsonicApi {
     return songs.cast<Map<String, dynamic>>();
   }
 
+  /// Whole library: all albums (paginated server-side) + their songs in
+  /// parallel. Cached by callers — do not call per rebuild.
+  Future<List<Map<String, dynamic>>> getAllSongs({int albumLimit = 5000}) async {
+    final out = <Map<String, dynamic>>[];
+    var offset = 0;
+    const page = 500;
+    while (offset < albumLimit) {
+      final sub = await _get('getAlbumList2.view',
+          {'type': 'alphabeticalByName', 'size': '$page', 'offset': '$offset'});
+      final albums =
+          (sub['albumList2']?['album'] as List?) ?? [];
+      if (albums.isEmpty) break;
+      final lists = await Future.wait(albums.cast<Map<String, dynamic>>().map((a) async {
+        try {
+          return await getAlbumSongs('${a['id'] ?? ''}');
+        } catch (_) {
+          return <Map<String, dynamic>>[];
+        }
+      }));
+      for (final l in lists) {
+        out.addAll(l);
+      }
+      if (albums.length < page) break;
+      offset += page;
+    }
+    return out;
+  }
+
   Future<List<Map<String, dynamic>>> getArtists() async {
     final sub = await _get('getArtists.view');
     final out = <Map<String, dynamic>>[];

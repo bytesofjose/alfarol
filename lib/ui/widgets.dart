@@ -32,20 +32,22 @@ class TabFutureCache {
   static void clear() => _c.clear();
 }
 
-String? randomCover(SubsonicApi? api, List<Map<String, dynamic>> songs, {int? seed}) {
+String? randomCover(SubsonicApi? api, List<Map<String, dynamic>> songs,
+    {int? seed}) {
   if (api == null || songs.isEmpty) return null;
-  final pool = songs
-      .where((s) => (s['coverArt'] ?? s['albumId']) != null)
-      .toList();
+  final pool =
+      songs.where((s) => (s['coverArt'] ?? s['albumId']) != null).toList();
   final list = pool.isEmpty ? songs : pool;
-  final pick = list[((seed ?? DateTime.now().microsecondsSinceEpoch).abs()) % list.length];
+  final pick = list[
+      ((seed ?? DateTime.now().microsecondsSinceEpoch).abs()) % list.length];
   return api.coverUrl(
       ((pick['coverArt'] ?? pick['albumId'] ?? pick['id'])).toString(),
       size: 400);
 }
 
 void openCinema(BuildContext context) {
-  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NowPlayingPage()));
+  Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => const NowPlayingPage()));
 }
 
 String fmtDuration(Duration d) {
@@ -115,8 +117,8 @@ class FormatBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final fmt = formatOf(song);
     if (fmt.isEmpty) return const SizedBox.shrink();
-    final color = _colors[fmt.toLowerCase()] ??
-        Theme.of(context).colorScheme.outline;
+    final color =
+        _colors[fmt.toLowerCase()] ?? Theme.of(context).colorScheme.outline;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -217,7 +219,8 @@ class SongRow extends StatelessWidget {
           ? null
           : HoverCover(
               url: api.coverUrl(
-                  ((song['coverArt'] ?? song['albumId'] ?? song['id'])).toString(),
+                  ((song['coverArt'] ?? song['albumId'] ?? song['id']))
+                      .toString(),
                   size: 100),
               size: 44,
               onPlay: onTap,
@@ -232,11 +235,14 @@ class SongRow extends StatelessWidget {
           FormatBadge(song: song),
         ],
       ),
-      subtitle: Text('${song['artist'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text('${song['artist'] ?? ''}',
+          maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (dur != null) Text(fmtDuration(dur), style: Theme.of(context).textTheme.bodySmall),
+          if (dur != null)
+            Text(fmtDuration(dur),
+                style: Theme.of(context).textTheme.bodySmall),
           IconButton(
             mouseCursor: SystemMouseCursors.click,
             tooltip: starred ? 'Unlike' : 'Like',
@@ -268,13 +274,19 @@ class AlbumCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(child: Cover(url: api.coverUrl(coverId), size: double.infinity, radius: 12)),
+          Expanded(
+              child: Cover(
+                  url: api.coverUrl(coverId),
+                  size: double.infinity,
+                  radius: 12)),
           const SizedBox(height: 6),
           Text('${album['name'] ?? album['title'] ?? '?'}',
-              maxLines: 1, overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w600)),
           Text('${album['artist'] ?? ''}',
-              maxLines: 1, overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall),
         ],
       ),
@@ -283,7 +295,12 @@ class AlbumCard extends StatelessWidget {
 }
 
 class SectionHeader extends StatelessWidget {
-  const SectionHeader({super.key, required this.title, this.onPlayAll, this.onTitleTap, this.trailing});
+  const SectionHeader(
+      {super.key,
+      required this.title,
+      this.onPlayAll,
+      this.onTitleTap,
+      this.trailing});
 
   final String title;
   final VoidCallback? onPlayAll;
@@ -298,7 +315,9 @@ class SectionHeader extends StatelessWidget {
           mouseCursor: SystemMouseCursors.click,
           onTap: onTitleTap,
           borderRadius: BorderRadius.circular(6),
-          child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          child: Text(title,
+              style:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         ),
         const SizedBox(width: 8),
         if (onPlayAll != null)
@@ -340,7 +359,8 @@ void showAddToPlaylist(BuildContext context, Map<String, dynamic> song) async {
     ),
   );
   if (picked == null || !context.mounted) return;
-  await api.updatePlaylist(picked['id'] as String, songIdsToAdd: [song['id'] as String]);
+  await api.updatePlaylist(picked['id'] as String,
+      songIdsToAdd: [song['id'] as String]);
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Added to ${picked['name']}')),
@@ -393,12 +413,16 @@ class SongTable extends StatefulWidget {
     required this.onPlay,
     this.showNumbers = false,
     this.onRemove,
+    this.pagination,
   });
 
   final List<Map<String, dynamic>> songs;
   final void Function(List<Map<String, dynamic>> visible, int start) onPlay;
   final bool showNumbers;
   final Future<void> Function(Map<String, dynamic> song)? onRemove;
+
+  /// Overrides the global table pagination mode ('paged' | 'infinite').
+  final String? pagination;
 
   @override
   State<SongTable> createState() => _SongTableState();
@@ -420,7 +444,9 @@ class _SongTableState extends State<SongTable> {
   List<Map<String, dynamic>> get filtered {
     var list = widget.songs.where((s) {
       if (filter.isEmpty) return true;
-      final hay = '${s['title'] ?? ''} ${s['artist'] ?? ''} ${s['album'] ?? ''} ${s['genre'] ?? ''}'.toLowerCase();
+      final hay =
+          '${s['title'] ?? ''} ${s['artist'] ?? ''} ${s['album'] ?? ''} ${s['genre'] ?? ''}'
+              .toLowerCase();
       return hay.contains(filter.toLowerCase());
     }).toList();
     final cfg = context.read<SettingsStore>().table;
@@ -428,7 +454,8 @@ class _SongTableState extends State<SongTable> {
       list.sort((a, b) {
         final ka = _cellKey(a, cfg.sortColumn);
         final kb = _cellKey(b, cfg.sortColumn);
-        final c = ka is num && kb is num ? ka.compareTo(kb) : '$ka'.compareTo('$kb');
+        final c =
+            ka is num && kb is num ? ka.compareTo(kb) : '$ka'.compareTo('$kb');
         return cfg.sortAsc ? c : -c;
       });
     }
@@ -442,8 +469,10 @@ class _SongTableState extends State<SongTable> {
     final pageSize = cfg.pageSize;
     final pageCount = rows.isEmpty ? 1 : ((rows.length - 1) ~/ pageSize) + 1;
     final cur = page.clamp(0, pageCount - 1);
-    final visible = cfg.pagination == 'paged'
-        ? rows.sublist(cur * pageSize, (cur * pageSize + pageSize).clamp(0, rows.length))
+    final paged = widget.pagination ?? cfg.pagination;
+    final visible = paged == 'paged'
+        ? rows.sublist(
+            cur * pageSize, (cur * pageSize + pageSize).clamp(0, rows.length))
         : rows;
     final density = switch (cfg.density) {
       'compact' => 36.0,
@@ -475,7 +504,8 @@ class _SongTableState extends State<SongTable> {
                               page = 0;
                             }),
                           ),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(20)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(20)),
                     contentPadding: const EdgeInsets.symmetric(vertical: 8),
                   ),
                   onChanged: (v) => setState(() {
@@ -521,8 +551,8 @@ class _SongTableState extends State<SongTable> {
                               ? BoxDecoration(
                                   border: Border(
                                       bottom: BorderSide(
-                                          color: Theme.of(context)
-                                              .dividerColor)))
+                                          color:
+                                              Theme.of(context).dividerColor)))
                               : null,
                           padding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 2),
@@ -534,8 +564,7 @@ class _SongTableState extends State<SongTable> {
                                   scrollDirection: Axis.horizontal,
                                   child: SizedBox(
                                     width: width,
-                                    child: _headerCells(
-                                        context, cfg, dataCols),
+                                    child: _headerCells(context, cfg, dataCols),
                                   ),
                                 ),
                               ),
@@ -554,7 +583,7 @@ class _SongTableState extends State<SongTable> {
                   );
                 }),
         ),
-        if (cfg.pagination == 'paged' && pageCount > 1)
+        if (paged == 'paged' && pageCount > 1)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(
@@ -564,15 +593,17 @@ class _SongTableState extends State<SongTable> {
                   mouseCursor: SystemMouseCursors.click,
                   tooltip: 'Previous page',
                   icon: const Icon(Symbols.chevron_left),
-                  onPressed: cur > 0 ? () => setState(() => page = cur - 1) : null,
+                  onPressed:
+                      cur > 0 ? () => setState(() => page = cur - 1) : null,
                 ),
                 Text('Page ${cur + 1} of $pageCount'),
                 IconButton(
                   mouseCursor: SystemMouseCursors.click,
                   tooltip: 'Next page',
                   icon: const Icon(Symbols.chevron_right),
-                  onPressed:
-                      cur < pageCount - 1 ? () => setState(() => page = cur + 1) : null,
+                  onPressed: cur < pageCount - 1
+                      ? () => setState(() => page = cur + 1)
+                      : null,
                 ),
               ],
             ),
@@ -583,26 +614,25 @@ class _SongTableState extends State<SongTable> {
 
   int _flexFor(String id) => 0;
 
-  double _widthFor(TableConfig cfg, String id) =>
-      ((cfg.widths[id] ??
-                  const {
-                    'index': 36.0,
-                    'cover': 48.0,
-                    'title': 220.0,
-                    'artist': 160.0,
-                    'album': 180.0,
-                    'year': 52.0,
-                    'genre': 120.0,
-                    'format': 64.0,
-                    'codec': 70.0,
-                    'bitrate': 76.0,
-                    'duration': 52.0,
-                    'liked': 48.0,
-                    'more': 48.0,
-                  }[id] ??
-                  48.0))
-          .clamp(28.0, 600.0)
-          .toDouble();
+  double _widthFor(TableConfig cfg, String id) => ((cfg.widths[id] ??
+          const {
+            'index': 36.0,
+            'cover': 48.0,
+            'title': 220.0,
+            'artist': 160.0,
+            'album': 180.0,
+            'year': 52.0,
+            'genre': 120.0,
+            'format': 64.0,
+            'codec': 70.0,
+            'bitrate': 76.0,
+            'duration': 52.0,
+            'liked': 48.0,
+            'more': 48.0,
+          }[id] ??
+          48.0))
+      .clamp(28.0, 600.0)
+      .toDouble();
 
   Widget _wrapCell(TableConfig cfg, String id, Widget content) {
     final f = _flexFor(id);
@@ -635,7 +665,8 @@ class _SongTableState extends State<SongTable> {
                 overflow: TextOverflow.ellipsis),
           ),
           if (active)
-            Icon(cfg.sortAsc ? Symbols.arrow_upward : Symbols.arrow_downward, size: 14),
+            Icon(cfg.sortAsc ? Symbols.arrow_upward : Symbols.arrow_downward,
+                size: 14),
         ],
       );
       if (!col.sortable) return inner;
@@ -660,8 +691,9 @@ class _SongTableState extends State<SongTable> {
     Widget headerCell(String id) {
       final def = songColumns.firstWhere((c) => c.id == id);
       final f = _flexFor(id);
-      final headerLabel =
-          id == 'liked' ? Center(child: label(id, def.label)) : label(id, def.label);
+      final headerLabel = id == 'liked'
+          ? Center(child: label(id, def.label))
+          : label(id, def.label);
       if (id == 'index' || id == 'cover' || id == 'more' || id == 'liked') {
         return SizedBox(width: _widthFor(cfg, id), child: headerLabel);
       }
@@ -675,8 +707,7 @@ class _SongTableState extends State<SongTable> {
             child: Text(def.label),
           ),
         ),
-        childWhenDragging: Opacity(
-            opacity: 0.3, child: headerLabel),
+        childWhenDragging: Opacity(opacity: 0.3, child: headerLabel),
         child: headerLabel,
       );
       final target = DragTarget<String>(
@@ -730,18 +761,26 @@ class _SongTableState extends State<SongTable> {
       ],
     );
   }
+
   Widget _headerCell(BuildContext context, TableConfig cfg, String id) {
     return _headerCells(context, cfg, [id]);
   }
 
-  Widget _tableList(BuildContext context, TableConfig cfg, List<Map<String, dynamic>> rows,
-      List<Map<String, dynamic>> visible, double density, List<String> dataCols, bool hasMore) {
+  Widget _tableList(
+      BuildContext context,
+      TableConfig cfg,
+      List<Map<String, dynamic>> rows,
+      List<Map<String, dynamic>> visible,
+      double density,
+      List<String> dataCols,
+      bool hasMore) {
     final cols = dataCols;
     String? lastAlbum;
     return Container(
       decoration: cfg.columnBorders
           ? BoxDecoration(
-              border: Border(left: BorderSide(color: Theme.of(context).dividerColor)))
+              border: Border(
+                  left: BorderSide(color: Theme.of(context).dividerColor)))
           : null,
       child: ListView.builder(
         itemCount: visible.length,
@@ -756,7 +795,8 @@ class _SongTableState extends State<SongTable> {
               groupHeader = Container(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                 alignment: Alignment.centerLeft,
-                child: Text(album, style: const TextStyle(fontWeight: FontWeight.bold)),
+                child: Text(album,
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
               );
             }
           }
@@ -773,8 +813,15 @@ class _SongTableState extends State<SongTable> {
     );
   }
 
-  Widget _dataRow(BuildContext context, TableConfig cfg, Map<String, dynamic> s, int gi,
-      List<Map<String, dynamic>> visible, double density, List<String> cols, bool hasMore) {
+  Widget _dataRow(
+      BuildContext context,
+      TableConfig cfg,
+      Map<String, dynamic> s,
+      int gi,
+      List<Map<String, dynamic>> visible,
+      double density,
+      List<String> cols,
+      bool hasMore) {
     final player = context.watch<PlayerController>();
     final api = player.api;
     final isCurrent = player.currentSong?['id'] == s['id'];
@@ -806,7 +853,8 @@ class _SongTableState extends State<SongTable> {
             children: [
               Flexible(
                 child: Text('${s['title'] ?? '?'}',
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w600)),
               ),
               FormatBadge(song: s),
@@ -817,14 +865,16 @@ class _SongTableState extends State<SongTable> {
               maxLines: 1, overflow: TextOverflow.ellipsis);
         case 'album':
           return Text('${s['album'] ?? ''}',
-              maxLines: 1, overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall);
         case 'year':
           return Text('${s['year'] ?? ''}',
               style: Theme.of(context).textTheme.bodySmall);
         case 'genre':
           return Text('${s['genre'] ?? ''}',
-              maxLines: 1, overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall);
         case 'format':
           return FormatBadge(song: s);
@@ -866,12 +916,22 @@ class _SongTableState extends State<SongTable> {
       child: Container(
         decoration: BoxDecoration(
           color: cfg.alternateRows && gi.isOdd
-              ? Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35)
+              ? Theme.of(context)
+                  .colorScheme
+                  .surfaceContainerHighest
+                  .withValues(alpha: 0.35)
               : (isCurrent
-                  ? Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.35)
+                  ? Theme.of(context)
+                      .colorScheme
+                      .primaryContainer
+                      .withValues(alpha: 0.35)
                   : null),
           border: cfg.rowBorders
-              ? Border(bottom: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: 0.4)))
+              ? Border(
+                  bottom: BorderSide(
+                      color: Theme.of(context)
+                          .dividerColor
+                          .withValues(alpha: 0.4)))
               : null,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -916,7 +976,8 @@ class _SongTableState extends State<SongTable> {
     );
   }
 
-  Widget _gridBody(BuildContext context, TableConfig cfg, List<Map<String, dynamic>> visible, double density) {
+  Widget _gridBody(BuildContext context, TableConfig cfg,
+      List<Map<String, dynamic>> visible, double density) {
     final player = context.watch<PlayerController>();
     final api = player.api;
     return GridView.builder(
@@ -955,14 +1016,16 @@ class _SongTableState extends State<SongTable> {
                 children: [
                   Expanded(
                     child: Text('${s['title'] ?? '?'}',
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontWeight: FontWeight.w600)),
                   ),
                   FormatBadge(song: s),
                 ],
               ),
               Text('${s['artist'] ?? ''}',
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall),
             ],
           ),
@@ -1008,10 +1071,13 @@ class _TableConfigureDialogState extends State<TableConfigureDialog> {
     Widget toggleRow(String label, bool value, void Function(bool) set) => Row(
           children: [
             Expanded(child: Text(label)),
-            Switch(mouseCursor: SystemMouseCursors.click, value: value, onChanged: (v) {
-              set(v);
-              _touch();
-            }),
+            Switch(
+                mouseCursor: SystemMouseCursors.click,
+                value: value,
+                onChanged: (v) {
+                  set(v);
+                  _touch();
+                }),
           ],
         );
     final dialog = AlertDialog(
@@ -1040,11 +1106,18 @@ class _TableConfigureDialogState extends State<TableConfigureDialog> {
               _rowLabel('Display type'),
               SegmentedButton<String>(
                 segments: const [
-                  ButtonSegment(value: 'table', icon: Icon(Symbols.table_view), label: Text('Table')),
-                  ButtonSegment(value: 'grid', icon: Icon(Symbols.grid_view), label: Text('Grid')),
+                  ButtonSegment(
+                      value: 'table',
+                      icon: Icon(Symbols.table_view),
+                      label: Text('Table')),
+                  ButtonSegment(
+                      value: 'grid',
+                      icon: Icon(Symbols.grid_view),
+                      label: Text('Grid')),
                 ],
                 selected: {draft.display},
-                onSelectionChanged: (v) => _touch(() => draft.display = v.first),
+                onSelectionChanged: (v) =>
+                    _touch(() => draft.display = v.first),
               ),
               const SizedBox(height: 8),
               _rowLabel('Pagination'),
@@ -1054,7 +1127,8 @@ class _TableConfigureDialogState extends State<TableConfigureDialog> {
                   ButtonSegment(value: 'paged', label: Text('Paginated')),
                 ],
                 selected: {draft.pagination},
-                onSelectionChanged: (v) => _touch(() => draft.pagination = v.first),
+                onSelectionChanged: (v) =>
+                    _touch(() => draft.pagination = v.first),
               ),
               const SizedBox(height: 8),
               Row(
@@ -1069,38 +1143,52 @@ class _TableConfigureDialogState extends State<TableConfigureDialog> {
                       max: 200,
                       divisions: 19,
                       value: draft.pageSize.toDouble(),
-                      onChanged: (v) => _touch(() => draft.pageSize = v.toInt()),
+                      onChanged: (v) =>
+                          _touch(() => draft.pageSize = v.toInt()),
                     ),
                   ),
                 ],
               ),
-          _rowLabel('Size'),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'compact', label: Text('Compact')),
-              ButtonSegment(value: 'default', label: Text('Default')),
-              ButtonSegment(value: 'large', label: Text('Large')),
-            ],
-            selected: {draft.density},
-            onSelectionChanged: (v) => _touch(() => draft.density = v.first),
-          ),
-          const SizedBox(height: 8),
-          _rowLabel('Thumbnails'),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'big', icon: Icon(Symbols.photo_size_select_large), label: Text('Big')),
-              ButtonSegment(value: 'tiny', icon: Icon(Symbols.photo_size_select_small), label: Text('Tiny')),
-            ],
-            selected: {draft.thumb},
-            onSelectionChanged: (v) => _touch(() => draft.thumb = v.first),
-          ),
+              _rowLabel('Size'),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'compact', label: Text('Compact')),
+                  ButtonSegment(value: 'default', label: Text('Default')),
+                  ButtonSegment(value: 'large', label: Text('Large')),
+                ],
+                selected: {draft.density},
+                onSelectionChanged: (v) =>
+                    _touch(() => draft.density = v.first),
+              ),
               const SizedBox(height: 8),
-              toggleRow('Show header', draft.showHeader, (v) => draft.showHeader = v),
-              toggleRow('Row hover highlight', draft.hoverHighlight, (v) => draft.hoverHighlight = v),
-              toggleRow('Alternate row colors', draft.alternateRows, (v) => draft.alternateRows = v),
-              toggleRow('Row borders', draft.rowBorders, (v) => draft.rowBorders = v),
-              toggleRow('Column borders', draft.columnBorders, (v) => draft.columnBorders = v),
-              toggleRow('Auto fit columns', draft.autoFit, (v) => draft.autoFit = v),
+              _rowLabel('Thumbnails'),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(
+                      value: 'big',
+                      icon: Icon(Symbols.photo_size_select_large),
+                      label: Text('Big')),
+                  ButtonSegment(
+                      value: 'tiny',
+                      icon: Icon(Symbols.photo_size_select_small),
+                      label: Text('Tiny')),
+                ],
+                selected: {draft.thumb},
+                onSelectionChanged: (v) => _touch(() => draft.thumb = v.first),
+              ),
+              const SizedBox(height: 8),
+              toggleRow(
+                  'Show header', draft.showHeader, (v) => draft.showHeader = v),
+              toggleRow('Row hover highlight', draft.hoverHighlight,
+                  (v) => draft.hoverHighlight = v),
+              toggleRow('Alternate row colors', draft.alternateRows,
+                  (v) => draft.alternateRows = v),
+              toggleRow(
+                  'Row borders', draft.rowBorders, (v) => draft.rowBorders = v),
+              toggleRow('Column borders', draft.columnBorders,
+                  (v) => draft.columnBorders = v),
+              toggleRow(
+                  'Auto fit columns', draft.autoFit, (v) => draft.autoFit = v),
               Row(
                 children: [
                   const Expanded(
@@ -1136,13 +1224,16 @@ class _TableConfigureDialogState extends State<TableConfigureDialog> {
               const Divider(),
               Row(
                 children: [
-                  const Text('Table columns', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const Text('Table columns',
+                      style: TextStyle(fontWeight: FontWeight.bold)),
                   const Spacer(),
                   SizedBox(
                     width: 160,
                     child: TextField(
                       decoration: const InputDecoration(
-                          hintText: 'Search', isDense: true, contentPadding: EdgeInsets.all(8)),
+                          hintText: 'Search',
+                          isDense: true,
+                          contentPadding: EdgeInsets.all(8)),
                       onChanged: (_) {},
                     ),
                   ),
@@ -1156,7 +1247,8 @@ class _TableConfigureDialogState extends State<TableConfigureDialog> {
                   final locked = id == 'index' || id == 'cover';
                   return Row(
                     children: [
-                      Icon(locked ? Symbols.lock : Symbols.drag_handle, size: 18),
+                      Icon(locked ? Symbols.lock : Symbols.drag_handle,
+                          size: 18),
                       Checkbox(
                         value: true,
                         onChanged: locked
@@ -1194,11 +1286,13 @@ class _TableConfigureDialogState extends State<TableConfigureDialog> {
                   );
                 }),
               const Divider(),
-              const Text('Hidden columns', style: TextStyle(fontWeight: FontWeight.bold)),
+              const Text('Hidden columns',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               Wrap(
                 spacing: 8,
                 children: [
-                  for (final c in songColumns.where((c) => !draft.columns.contains(c.id)))
+                  for (final c in songColumns
+                      .where((c) => !draft.columns.contains(c.id)))
                     ActionChip(
                       label: Text(c.label),
                       onPressed: () => _touch(() => draft.columns.add(c.id)),
@@ -1210,7 +1304,8 @@ class _TableConfigureDialogState extends State<TableConfigureDialog> {
         ),
       ),
       actions: [
-        FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Done')),
+        FilledButton(
+            onPressed: () => Navigator.pop(context), child: const Text('Done')),
       ],
     );
     if (!glass) return dialog;
@@ -1247,9 +1342,9 @@ class CollectionBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final seed = Theme.of(context).colorScheme.primary;
+    final surface = Theme.of(context).colorScheme.surface;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -1261,52 +1356,84 @@ class CollectionBanner extends StatelessWidget {
           ],
         ),
       ),
-      child: Row(
+      child: Stack(
         children: [
-          if (coverUrl != null)
-            Cover(url: coverUrl!, size: 96, radius: 12)
-          else
-            Container(
-              width: 96,
-              height: 96,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(12),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 56,
+            child: IgnorePointer(
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      surface.withValues(alpha: 0.0),
+                      surface,
+                    ],
+                  ),
+                ),
               ),
-              child: const Icon(Symbols.library_music, size: 48),
             ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
               children: [
-                Text(title,
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 4),
-                Text(stats, style: Theme.of(context).textTheme.bodyMedium),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    MouseRegion(
-                      cursor: SystemMouseCursors.click,
-                      child: FilledButton.icon(
-                        onPressed: onPlayAll,
-                        icon: const Icon(Symbols.play_arrow),
-                        label: const Text('Play all'),
-                      ),
+                if (coverUrl != null)
+                  Cover(url: coverUrl!, size: 96, radius: 12)
+                else
+                  Container(
+                    width: 96,
+                    height: 96,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surface
+                          .withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    if (onDownloadAll != null) ...[
-                      const SizedBox(width: 8),
-                      MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: OutlinedButton.icon(
-                          onPressed: onDownloadAll,
-                          icon: const Icon(Symbols.download),
-                          label: const Text('Download'),
-                        ),
+                    child: const Icon(Symbols.library_music, size: 48),
+                  ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          style: const TextStyle(
+                              fontSize: 24, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      Text(stats,
+                          style: Theme.of(context).textTheme.bodyMedium),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          MouseRegion(
+                            cursor: SystemMouseCursors.click,
+                            child: FilledButton.icon(
+                              onPressed: onPlayAll,
+                              icon: const Icon(Symbols.play_arrow),
+                              label: const Text('Play all'),
+                            ),
+                          ),
+                          if (onDownloadAll != null) ...[
+                            const SizedBox(width: 8),
+                            MouseRegion(
+                              cursor: SystemMouseCursors.click,
+                              child: OutlinedButton.icon(
+                                onPressed: onDownloadAll,
+                                icon: const Icon(Symbols.download),
+                                label: const Text('Download'),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ],
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -1354,7 +1481,10 @@ class _WavePainter extends CustomPainter {
     final midY = size.height / 2;
     Path full = Path();
     for (var x = 0.0; x <= size.width; x += 2) {
-      final y = midY + (size.height / 2 - 2) * 0.7 * (0.6 * _sin(x * 0.05) + 0.4 * _sin(x * 0.13));
+      final y = midY +
+          (size.height / 2 - 2) *
+              0.7 *
+              (0.6 * _sin(x * 0.05) + 0.4 * _sin(x * 0.13));
       if (x == 0) {
         full.moveTo(x, y);
       } else {
@@ -1380,7 +1510,11 @@ class _WavePainter extends CustomPainter {
 }
 
 class ProgressWaveform extends StatelessWidget {
-  const ProgressWaveform({super.key, required this.progress, required this.color, required this.seed});
+  const ProgressWaveform(
+      {super.key,
+      required this.progress,
+      required this.color,
+      required this.seed});
 
   final double progress;
   final Color color;
@@ -1390,14 +1524,17 @@ class ProgressWaveform extends StatelessWidget {
   Widget build(BuildContext context) {
     return CustomPaint(
       painter: _WaveformPainter(
-          progress: progress.clamp(0.0, 1.0), color: color, seed: seed.hashCode),
+          progress: progress.clamp(0.0, 1.0),
+          color: color,
+          seed: seed.hashCode),
       size: const Size(double.infinity, 28),
     );
   }
 }
 
 class _WaveformPainter extends CustomPainter {
-  _WaveformPainter({required this.progress, required this.color, required this.seed});
+  _WaveformPainter(
+      {required this.progress, required this.color, required this.seed});
 
   final double progress;
   final Color color;
