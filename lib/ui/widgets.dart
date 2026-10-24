@@ -171,61 +171,6 @@ class _HoverCoverState extends State<HoverCover> {
   }
 }
 
-class HoverTitle extends StatefulWidget {
-  const HoverTitle({
-    super.key,
-    required this.text,
-    this.onPlay,
-    this.style,
-    this.badge,
-  });
-
-  final String text;
-  final VoidCallback? onPlay;
-  final TextStyle? style;
-  final Widget? badge;
-
-  @override
-  State<HoverTitle> createState() => _HoverTitleState();
-}
-
-class _HoverTitleState extends State<HoverTitle> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: widget.onPlay == null
-          ? MouseCursor.defer
-          : SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        onTap: widget.onPlay,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_hover && widget.onPlay != null)
-              Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: Icon(Symbols.play_arrow,
-                    size: 18,
-                    color: Theme.of(context).colorScheme.primary),
-              ),
-            Flexible(
-              child: Text(widget.text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: widget.style),
-            ),
-            if (widget.badge != null) widget.badge!,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class SongRow extends StatelessWidget {
   const SongRow({super.key, required this.song, this.onTap, this.number});
 
@@ -257,10 +202,8 @@ class SongRow extends StatelessWidget {
       title: Row(
         children: [
           Expanded(
-            child: HoverTitle(
-              text: '${song['title'] ?? '?'}',
-              onPlay: onTap,
-            ),
+            child: Text('${song['title'] ?? '?'}',
+                maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
           FormatBadge(song: song),
         ],
@@ -831,11 +774,16 @@ class _SongTableState extends State<SongTable> {
             onOpen: () => openCinema(context),
           );
         case 'title':
-          return HoverTitle(
-            text: '${s['title'] ?? '?'}',
-            style: const TextStyle(fontWeight: FontWeight.w600),
-            badge: FormatBadge(song: s),
-            onPlay: () => widget.onPlay(visible, visible.indexOf(s)),
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text('${s['title'] ?? '?'}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
+              FormatBadge(song: s),
+            ],
           );
         case 'artist':
           return Text('${s['artist'] ?? ''}',

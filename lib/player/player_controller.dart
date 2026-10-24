@@ -4,7 +4,8 @@ import '../api/subsonic_api.dart';
 
 class PlayerController extends ChangeNotifier {
   PlayerController() {
-    _player = Player();
+    _player = Player(
+        configuration: const PlayerConfiguration(logLevel: MPVLogLevel.info));
     _player.stream.playing.listen((playing) {
       if (_disposed) return;
       if (stateLabel == 'loading') return;

@@ -1252,6 +1252,7 @@ class PlayerBar extends StatelessWidget {
             child: FractionallySizedBox(
               widthFactor: 0.3,
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   _timeLabel(context, true),
                   const SizedBox(width: 8),
