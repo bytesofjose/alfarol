@@ -381,7 +381,39 @@ class _ShellState extends State<Shell> {
 
   void _reloadPlaylists() {
     _playlistsFuture = context.read<PlayerController>().api!.getPlaylists();
+    _plSongs.clear();
     setState(() {});
+  }
+
+  final Map<String, Future<List<Map<String, dynamic>>>> _plSongs = {};
+
+  Future<List<Map<String, dynamic>>> _playlistSongs(String id) {
+    return _plSongs.putIfAbsent(id, () async {
+      try {
+        final pl =
+            await context.read<PlayerController>().api!.getPlaylist(id);
+        return ((pl['entry'] as List?) ?? [])
+            .cast<Map<String, dynamic>>();
+      } catch (_) {
+        return <Map<String, dynamic>>[];
+      }
+    });
+  }
+
+  Widget _playlistThumb(Map<String, dynamic> p) {
+    final api = context.read<PlayerController>().api;
+    if (api == null) return const Icon(Symbols.playlist_play, size: 20);
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _playlistSongs(p['id'] as String),
+      builder: (context, snap) {
+        final url = randomCover(api, snap.data ?? [],
+            seed: '${p['id']}'.hashCode);
+        if (url == null) {
+          return const Icon(Symbols.playlist_play, size: 20);
+        }
+        return Cover(url: url, size: 32, radius: 6);
+      },
+    );
   }
 
   void _goSection(Section s) {
@@ -1032,10 +1064,10 @@ class Sidebar extends StatelessWidget {
                             return Column(
                               children: [
                                 for (final p in lists)
-                                  ListTile(
-                                    mouseCursor: SystemMouseCursors.click,
-                                    dense: true,
-                                    leading: const Icon(Symbols.playlist_play, size: 20),
+                  ListTile(
+                    mouseCursor: SystemMouseCursors.click,
+                    dense: true,
+                    leading: _playlistThumb(p),
                                     title: Text('${p['name'] ?? '?'}',
                                         maxLines: 1, overflow: TextOverflow.ellipsis),
                                     onTap: () => onPlaylist(p),

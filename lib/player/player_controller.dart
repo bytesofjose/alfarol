@@ -8,7 +8,6 @@ class PlayerController extends ChangeNotifier {
         configuration: const PlayerConfiguration(logLevel: MPVLogLevel.info));
     _player.stream.playing.listen((playing) {
       if (_disposed) return;
-      if (stateLabel == 'loading') return;
       stateLabel = playing ? 'playing' : 'paused';
       notifyListeners();
     });

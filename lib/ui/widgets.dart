@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:ui';
 
 import 'package:material_symbols_icons/symbols.dart';
@@ -8,13 +9,13 @@ import '../settings.dart';
 import '../api/subsonic_api.dart';
 import 'now_playing.dart';
 
-String? randomCover(SubsonicApi? api, List<Map<String, dynamic>> songs) {
+String? randomCover(SubsonicApi? api, List<Map<String, dynamic>> songs, {int? seed}) {
   if (api == null || songs.isEmpty) return null;
   final pool = songs
       .where((s) => (s['coverArt'] ?? s['albumId']) != null)
       .toList();
   final list = pool.isEmpty ? songs : pool;
-  final pick = list[DateTime.now().microsecondsSinceEpoch % list.length];
+  final pick = list[((seed ?? DateTime.now().microsecondsSinceEpoch).abs()) % list.length];
   return api.coverUrl(
       ((pick['coverArt'] ?? pick['albumId'] ?? pick['id'])).toString(),
       size: 400);
