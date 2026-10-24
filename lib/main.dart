@@ -366,6 +366,7 @@ class _ShellState extends State<Shell> {
   }
 
   List<Map<String, dynamic>> _nowPlaying = [];
+  String _nowPlayingKey = '';
 
   Future<void> _pollNowPlaying() async {
     final api = context.read<PlayerController>().api;
@@ -373,9 +374,15 @@ class _ShellState extends State<Shell> {
     try {
       final all = await api.getNowPlaying();
       if (!mounted) return;
-      setState(() {
-        _nowPlaying = all;
-      });
+      final key = all
+          .map((e) => '${e['id']}:${e['username'] ?? e['user'] ?? ''}')
+          .join('|');
+      if (key != _nowPlayingKey) {
+        _nowPlayingKey = key;
+        setState(() {
+          _nowPlaying = all;
+        });
+      }
     } catch (_) {}
     if (!mounted) return;
     Future.delayed(const Duration(seconds: 15), _pollNowPlaying);
