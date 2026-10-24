@@ -32,6 +32,9 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
   bool _armed = false;
   Timer? _closeTimer;
   Timer? _hoverTimer;
+  int _hoverRow = -1;
+  Offset? _hoverPos;
+  int _hoverMoves = 0;
 
   @override
   void initState() {
@@ -46,13 +49,6 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
     _closeTimer?.cancel();
     _hoverTimer?.cancel();
     super.dispose();
-  }
-
-  void _openHover(int i) {
-    _hoverTimer?.cancel();
-    _hoverTimer = Timer(const Duration(milliseconds: 150), () {
-      if (mounted && _armed) setState(() => _sel = i);
-    });
   }
 
   void _cancelClose() {
@@ -101,17 +97,41 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
                 itemBuilder: (_, i) {
                   final o = opts[i];
                   return MouseRegion(
-                    onHover: (_) {
+                    onHover: (e) {
                       if (!_armed) return;
                       _cancelClose();
-                      if (o.sub && _sel != i) {
-                        _openHover(i);
-                      } else if (!o.sub) {
+                      if (!o.sub) {
                         _hoverTimer?.cancel();
+                        _hoverRow = -1;
+                        _hoverMoves = 0;
+                        return;
+                      }
+                      if (_hoverRow != i) {
+                        _hoverRow = i;
+                        _hoverPos = e.position;
+                        _hoverMoves = 0;
+                        _hoverTimer?.cancel();
+                        _hoverTimer = Timer(
+                            const Duration(milliseconds: 150), () {
+                          if (mounted &&
+                              _armed &&
+                              _hoverRow == i &&
+                              _hoverMoves >= 2 &&
+                              _sel != i) {
+                            setState(() => _sel = i);
+                          }
+                        });
+                      } else if (e.position != _hoverPos) {
+                        _hoverPos = e.position;
+                        _hoverMoves++;
                       }
                     },
                     onExit: (_) {
                       _hoverTimer?.cancel();
+                      if (_hoverRow == i) {
+                        _hoverRow = -1;
+                        _hoverMoves = 0;
+                      }
                       if (o.sub) _scheduleClose();
                     },
                     child: ListTile(

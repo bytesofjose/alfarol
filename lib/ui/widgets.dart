@@ -383,7 +383,7 @@ class SongRow extends StatelessWidget {
               song: song, onOpenAlbum: onOpenAlbum),
       child: ListTile(
       hoverColor:
-          Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+          Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
       selected: isCurrent,
       leading: api == null
           ? null
@@ -1229,9 +1229,8 @@ class _SongTableState extends State<SongTable> {
               song: s, onOpenAlbum: widget.onOpenAlbum),
       child: InkWell(
       mouseCursor: SystemMouseCursors.click,
-      hoverColor: cfg.hoverHighlight
-          ? null
-          : Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+      hoverColor:
+          Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
       onTap: () => widget.onPlay(visible, visible.indexOf(s)),
       child: Container(
         decoration: BoxDecoration(

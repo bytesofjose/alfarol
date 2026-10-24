@@ -378,7 +378,7 @@ class _MarqueeTitleState extends State<_MarqueeTitle> {
 
   String _cut15(String t) {
     final c = t.characters;
-    return c.length > 15 ? '${c.take(15)}…' : t;
+    return c.length > 25 ? '${c.take(25)}…' : t;
   }
 
   Widget _timeLabel(BuildContext context, bool position) {    final player = context.watch<PlayerController>();
