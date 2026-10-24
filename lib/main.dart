@@ -23,7 +23,7 @@ import 'widgets/husky_mascot.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  print('alfarol build-20261024A starting'); // ignore: avoid_print
+  print('alfarol build-20261024B starting'); // ignore: avoid_print
   await windowManager.ensureInitialized();
   await windowManager.waitUntilReadyToShow(
     const WindowOptions(
@@ -983,6 +983,7 @@ class TopBar extends StatelessWidget {
                     for (final s in servers.servers)
                       PopupMenuItem(
                         value: s.id,
+                        mouseCursor: SystemMouseCursors.click,
                         child: MouseRegion(
                           cursor: SystemMouseCursors.click,
                           child: Row(
@@ -1001,6 +1002,7 @@ class TopBar extends StatelessWidget {
                     const PopupMenuDivider(),
                     const PopupMenuItem(
                       value: '__manage__',
+                      mouseCursor: SystemMouseCursors.click,
                       child: MouseRegion(
                         cursor: SystemMouseCursors.click,
                         child: Row(children: [

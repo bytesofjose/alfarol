@@ -191,44 +191,41 @@ class _BadgeSheen extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final bandW = w * 0.45;
+    final travel = w + bandW;
+    final slant = h * 0.7;
     canvas.save();
     canvas.clipRRect(RRect.fromLTRBR(
-        1, 1, size.width - 1, size.height - 1, const Radius.circular(3)));
-    for (final line in [0, 1]) {
-      final paint = Paint()
-        ..color = Colors.white.withValues(alpha: line == 0 ? 0.85 : 0.4)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = line == 0 ? 1.6 : 1.0
-        ..strokeCap = StrokeCap.round
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5);
-      final path = Path();
-      var first = true;
-      for (var x = -4.0; x <= size.width + 4; x += 2) {
-        final u = x / size.width;
-        final y = size.height * 0.5 +
-            size.height *
-                0.30 *
-                (0.7 *
-                        _sin(2 * 3.14159265 * (2 * u + phase) + line * 1.2) +
-                    0.3 *
-                        _sin(2 * 3.14159265 * (4 * u - phase) +
-                            line * 2.1));
-        if (first) {
-          path.moveTo(x, y);
-          first = false;
-        } else {
-          path.lineTo(x, y);
-        }
-      }
-      canvas.drawPath(path, paint);
+        1, 1, w - 1, h - 1, const Radius.circular(3)));
+    for (final x0 in [
+      -bandW + phase * travel,
+      -bandW + phase * travel - travel,
+    ]) {
+      final outer = Path()
+        ..moveTo(x0 + slant, -2)
+        ..lineTo(x0 + bandW + slant, -2)
+        ..lineTo(x0 + bandW, h + 2)
+        ..lineTo(x0, h + 2)
+        ..close();
+      canvas.drawPath(
+          outer,
+          Paint()
+            ..color = Colors.white.withValues(alpha: 0.5)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+      final coreW = bandW * 0.35;
+      final cx0 = x0 + (bandW - coreW) / 2;
+      final core = Path()
+        ..moveTo(cx0 + slant, -2)
+        ..lineTo(cx0 + coreW + slant, -2)
+        ..lineTo(cx0 + coreW, h + 2)
+        ..lineTo(cx0, h + 2)
+        ..close();
+      canvas.drawPath(core,
+          Paint()..color = Colors.white.withValues(alpha: 0.75));
     }
     canvas.restore();
-  }
-
-  double _sin(double x) {
-    final y = x % (2 * 3.14159265);
-    final y2 = y * y;
-    return y - y2 * y / 6 + y2 * y2 * y / 120;
   }
 
   @override
