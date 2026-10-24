@@ -20,6 +20,7 @@ import 'widgets/husky_mascot.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  print('alfarol build-20261023E starting');
   if (!await _takeInstanceLock()) {
     try {
       await Process.run('notify-send', [
