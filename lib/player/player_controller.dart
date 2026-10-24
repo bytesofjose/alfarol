@@ -191,6 +191,7 @@ class PlayerController extends ChangeNotifier {
           maxBitRate: maxBitrate == 0 ? null : maxBitrate));
       await _player.open(media);
       await _player.play();
+      client.scrobble(id, submission: false);
     } catch (e) {
       stateLabel = 'error: $e';
       notifyListeners();
