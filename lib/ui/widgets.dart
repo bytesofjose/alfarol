@@ -874,6 +874,7 @@ class _SongTableState extends State<SongTable> {
     if (cfg.autoFit) {
       for (final id in cols) {
         if (!_fitLabels.containsKey(id)) continue;
+        if (cfg.manualWidths.contains(id)) continue;
         final headerStyle =
             const TextStyle(fontSize: 13, fontWeight: FontWeight.bold);
         var w = _textWidth(_fitLabels[id]!, headerStyle);
@@ -949,6 +950,7 @@ class _SongTableState extends State<SongTable> {
       child: GestureDetector(
         onHorizontalDragUpdate: (d) {
           cfg.widths[id] = _widthFor(cfg, id) + d.delta.dx;
+          if (!cfg.manualWidths.contains(id)) cfg.manualWidths.add(id);
           context.read<SettingsStore>().saveTable();
           setState(() {});
         },
@@ -1508,8 +1510,10 @@ class _TableConfigureDialogState extends State<TableConfigureDialog> {
                   'Row borders', draft.rowBorders, (v) => draft.rowBorders = v),
               toggleRow('Column borders', draft.columnBorders,
                   (v) => draft.columnBorders = v),
-              toggleRow(
-                  'Auto fit columns', draft.autoFit, (v) => draft.autoFit = v),
+              toggleRow('Auto fit columns', draft.autoFit, (v) {
+                draft.autoFit = v;
+                if (v) draft.manualWidths.clear();
+              }),
               Row(
                 children: [
                   const Expanded(
