@@ -6,6 +6,7 @@ import '../servers.dart';
 import '../offline.dart';
 import 'widgets.dart';
 import 'album_page.dart';
+import 'player_bar.dart';
 
 class PlaylistsTab extends StatefulWidget {
   const PlaylistsTab({super.key, this.onOpen});
@@ -143,6 +144,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
     final api = player.api!;
     return Scaffold(
       appBar: AppBar(title: Text('${widget.playlist['name'] ?? 'Playlist'}')),
+      bottomNavigationBar: const PlayerBar(),
       body: FutureBuilder<Map<String, dynamic>>(
         future: _future,
         builder: (context, snap) {
@@ -158,7 +160,8 @@ class _PlaylistPageState extends State<PlaylistPage> {
               CollectionBanner(
                 title: '${widget.playlist['name'] ?? 'Playlist'}',
                 stats: '${songs.length} tracks · ${fmtDuration(total)}',
-                coverUrl: randomCover(api, songs),
+                coverUrl: randomCover(api, songs,
+                    seed: 'playlist:${widget.playlist['id']}'.hashCode),
                 onPlayAll: songs.isEmpty ? null : () => player.playSongs(songs),
                 onDownloadAll: songs.isEmpty
                     ? null
