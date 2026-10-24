@@ -220,6 +220,18 @@ class SongRow extends StatelessWidget {
                 color: starred ? Colors.pinkAccent : null),
             onPressed: api == null ? null : () => player.toggleStar(song),
           ),
+          if (api != null)
+            PopupMenuButton<String>(
+              tooltip: 'More',
+              icon: const Icon(Symbols.more_vert, size: 20),
+              onSelected: (v) {
+                if (v == 'add') showAddToPlaylist(context, song);
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                    value: 'add', child: Text('Add to playlist')),
+              ],
+            ),
         ],
       ),
       onTap: onTap,

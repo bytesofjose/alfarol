@@ -178,7 +178,10 @@ class PlayerController extends ChangeNotifier {
   Future<void> _playIndex(int i) async {
     final client = api;
     if (client == null || i < 0 || i >= queue.length) return;
-    if (queue[i]['path'] != null) return _playLocalIndex(i);
+    final qid = queue[i]['id']?.toString() ?? '';
+    if (qid.startsWith('local:') || queue[i]['local'] == true) {
+      return _playLocalIndex(i);
+    }
     queueIndex = i;
     final song = queue[i];
     currentLabel = '${song['title'] ?? '?'} — ${song['artist'] ?? ''}';
