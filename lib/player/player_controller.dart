@@ -75,6 +75,8 @@ class PlayerController extends ChangeNotifier {
   int queueIndex = 0;
   bool shuffle = false;
   double volume = 1.0;
+  bool muted = false;
+  double _preMuteVolume = 1.0;
   int maxBitrate = 0;
   int repeatMode = 0;
   String? radioLabel;
@@ -254,11 +256,29 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> setVolume(double v) async {
     volume = v.clamp(0.0, 1.0);
+    if (volume > 0) muted = false;
     if (engine == 'web') {
       await _web.setVolume(volume);
     } else {
       // media_kit/mpv volume scale is 0..100, ours is 0..1.
       await _player.setVolume(volume * 100);
+    }
+    notifyListeners();
+  }
+
+  Future<void> toggleMute() async {
+    if (muted) {
+      muted = false;
+      await setVolume(_preMuteVolume);
+      return;
+    }
+    _preMuteVolume = volume <= 0 ? 1.0 : volume;
+    muted = true;
+    volume = 0;
+    if (engine == 'web') {
+      await _web.setVolume(0);
+    } else {
+      await _player.setVolume(0);
     }
     notifyListeners();
   }

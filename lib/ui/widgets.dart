@@ -538,19 +538,10 @@ class _OrbPlayButtonState extends State<OrbPlayButton> {
                 color: _hover
                     ? Color.lerp(scheme.primary, Colors.white, 0.22)
                     : scheme.primary,
-                boxShadow: _hover
-                    ? [
-                        BoxShadow(
-                          color: scheme.primary.withValues(alpha: 0.55),
-                          blurRadius: 14,
-                          spreadRadius: 1,
-                        ),
-                      ]
-                    : null,
               ),
               child: Icon(
                 widget.playing ? Symbols.pause : Symbols.play_arrow,
-                color: scheme.onPrimary,
+                color: Colors.white,
                 size: iconSize,
                 fill: 1.0,
               ),

@@ -27,7 +27,7 @@ class _SongMenuDialog extends StatefulWidget {
 }
 
 class _SongMenuDialogState extends State<_SongMenuDialog> {
-  int _sel = 0;
+  int _sel = -1;
 
   Map<String, dynamic> get song => widget.song;
 
@@ -62,7 +62,11 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
                 itemCount: opts.length,
                 itemBuilder: (_, i) {
                   final o = opts[i];
-                  return ListTile(
+                  return MouseRegion(
+                    onEnter: (_) {
+                      if (o.sub && _sel != i) setState(() => _sel = i);
+                    },
+                    child: ListTile(
                     mouseCursor: SystemMouseCursors.click,
                     dense: true,
                     selected: _sel == i,
@@ -87,12 +91,17 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
                         _run(opts[i].label);
                       }
                     },
+                    ),
                   );
                 },
               ),
             ),
-            const VerticalDivider(width: 1),
-            Expanded(child: _submenu(context, opts[_sel].label)),
+              const VerticalDivider(width: 1),
+              Expanded(
+                  child: _sel < 0
+                      ? const Center(
+                          child: Text('Hover an option to see more'))
+                      : _submenu(context, opts[_sel].label)),
           ],
         ),
       ),

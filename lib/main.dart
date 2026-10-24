@@ -23,7 +23,7 @@ import 'widgets/husky_mascot.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  print('alfarol build-20261024E starting'); // ignore: avoid_print
+  print('alfarol build-20261024F starting'); // ignore: avoid_print
   await windowManager.ensureInitialized();
   await windowManager.waitUntilReadyToShow(
     const WindowOptions(

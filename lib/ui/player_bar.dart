@@ -72,8 +72,7 @@ class PlayerBar extends StatelessWidget {
                     if (!idle && api != null && coverId != null)
                       InkWell(
                         mouseCursor: SystemMouseCursors.click,
-                        onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const NowPlayingPage())),
+                        onTap: () => openCinema(context),
                         child: Cover(
                             url: api.coverUrl(coverId, size: 100), size: 56, radius: 6),
                       )
@@ -91,16 +90,16 @@ class PlayerBar extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               Flexible(
-                                child: Text(
-                                    idle
-                                        ? 'Nothing playing — pick a song'
-                                        : _shortTitle(
+                                child: idle
+                                    ? const Text('Nothing playing — pick a song',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w600))
+                                    : _MarqueeTitle(
+                                        text:
                                             '${song?['title'] ?? ''}'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600)),
                               ),
                               if (song != null && store.badgePlaybar) ...[
                                 FormatBadge(song: song, animated: true),
@@ -122,6 +121,28 @@ class PlayerBar extends StatelessWidget {
                                     .textTheme
                                     .bodySmall
                                     ?.copyWith(fontSize: 13)),
+                            if (song != null)
+                              IconButton(
+                                mouseCursor: SystemMouseCursors.click,
+                                tooltip: starred ? 'Unlike' : 'Like',
+                                visualDensity: VisualDensity.compact,
+                                style: IconButton.styleFrom(
+                                  minimumSize: const Size(28, 28),
+                                  padding: EdgeInsets.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                icon: Icon(
+                                    starred
+                                        ? Symbols.favorite
+                                        : Symbols.favorite_border,
+                                    size: 18,
+                                    color: starred
+                                        ? Colors.pinkAccent
+                                        : null,
+                                    fill: starred ? 1.0 : 0.0),
+                                onPressed: () => player.toggleStar(song),
+                              ),
                           ],
                         ],
                       ),
@@ -221,19 +242,6 @@ class PlayerBar extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.end,
                     crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        if (song != null)
-                          IconButton(
-                            mouseCursor: SystemMouseCursors.click,
-                            tooltip: starred ? 'Unlike' : 'Like',
-                            icon: Icon(
-                                starred
-                                    ? Symbols.favorite
-                                    : Symbols.favorite_border,
-                                color:
-                                    starred ? Colors.pinkAccent : null,
-                                fill: starred ? 1.0 : 0.0),
-                            onPressed: () => player.toggleStar(song),
-                          ),
                         if (song != null && api != null)
                           IconButton(
                             mouseCursor: SystemMouseCursors.click,
@@ -258,7 +266,16 @@ class PlayerBar extends StatelessWidget {
                                     }
                                   },
                           ),
-                        const Icon(Symbols.volume_up, size: 20),
+                        IconButton(
+                          mouseCursor: SystemMouseCursors.click,
+                          tooltip: player.muted ? 'Unmute' : 'Mute',
+                          icon: Icon(
+                              player.muted || player.volume <= 0
+                                  ? Symbols.volume_off
+                                  : Symbols.volume_up,
+                              size: 20),
+                          onPressed: player.toggleMute,
+                        ),
                         SizedBox(
                           width: 120,
                           child: _VolumeControl(),
@@ -299,12 +316,72 @@ class PlayerBar extends StatelessWidget {
             ),
         );
   }
+}
 
-  String _shortTitle(String t) =>
-      t.characters.length > 20 ? '${t.characters.take(20)}…' : t;
+class _MarqueeTitle extends StatefulWidget {
+  const _MarqueeTitle({required this.text});
 
-  Widget _timeLabel(BuildContext context, bool position) {
-    final player = context.watch<PlayerController>();
+  final String text;
+
+  @override
+  State<_MarqueeTitle> createState() => _MarqueeTitleState();
+}
+
+class _MarqueeTitleState extends State<_MarqueeTitle> {
+  final _ctrl = ScrollController();
+  bool _running = false;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _loop(double max) async {
+    if (_running) return;
+    _running = true;
+    while (mounted) {
+      await Future.delayed(const Duration(milliseconds: 1200));
+      if (!mounted || !_ctrl.hasClients) return;
+      final span = (widget.text.characters.length * 150)
+          .clamp(2500, 12000)
+          .toInt();
+      await _ctrl.animateTo(max,
+          duration: Duration(milliseconds: span), curve: Curves.linear);
+      if (!mounted || !_ctrl.hasClients) return;
+      await Future.delayed(const Duration(milliseconds: 1200));
+      if (!mounted || !_ctrl.hasClients) return;
+      _ctrl.jumpTo(0);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const style = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
+    return LayoutBuilder(builder: (context, cons) {
+      final tp = TextPainter(
+          text: TextSpan(text: widget.text, style: style),
+          textDirection: TextDirection.ltr,
+          maxLines: 1)
+        ..layout();
+      if (tp.width <= cons.maxWidth || cons.maxWidth <= 0) {
+        return Text(widget.text,
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _ctrl.hasClients) _loop(_ctrl.position.maxScrollExtent);
+      });
+      return SingleChildScrollView(
+        controller: _ctrl,
+        scrollDirection: Axis.horizontal,
+        physics: const NeverScrollableScrollPhysics(),
+        child: Text(widget.text, maxLines: 1, style: style),
+      );
+    });
+  }
+}
+
+  Widget _timeLabel(BuildContext context, bool position) {    final player = context.watch<PlayerController>();
     return StreamBuilder<Duration>(
       stream: player.positionStream,
       builder: (context, posSnap) => StreamBuilder<Duration?>(
@@ -375,5 +452,4 @@ class PlayerBar extends StatelessWidget {
                 ),
               );
   }
-}
 
