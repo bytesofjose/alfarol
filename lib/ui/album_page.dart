@@ -41,38 +41,30 @@ class _AlbumPageState extends State<AlbumPage> {
           final songs = snap.data ?? [];
           final total = songs.fold(Duration.zero,
               (d, s) => d + Duration(seconds: ((s['duration'] ?? 0) as num).toInt()));
-          return Column(
-            children: [
-              CollectionBanner(
-                title: '${widget.album['name'] ?? widget.album['title'] ?? 'Album'}',
-                stats:
-                    '${widget.album['artist'] ?? ''} · ${songs.length} tracks · ${fmtDuration(total)}',
-                coverUrl: randomCover(api, songs,
-                    seed: 'album:${widget.album['id']}'.hashCode),
-                onPlayAll: songs.isEmpty ? null : () => player.playSongs(songs),
-                onDownloadAll: songs.isEmpty
-                    ? null
-                    : () async {
-                        final off = context.read<OfflineStore>();
-                        var n = 0;
-                        for (final s in songs) {
-                          if (await off.downloadTrack(api, s)) n++;
-                        }
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                              content:
-                                  Text('Downloaded $n of ${songs.length} tracks')));
-                        }
-                      },
-              ),
-              Expanded(
-                child: SongTable(
-                  songs: songs,
-                  showNumbers: true,
-                  onPlay: (visible, start) => player.playSongs(visible, start: start),
-                ),
-              ),
-            ],
+          return SongCollectionView(
+            title: '${widget.album['name'] ?? widget.album['title'] ?? 'Album'}',
+            stats:
+                '${widget.album['artist'] ?? ''} · ${songs.length} tracks · ${fmtDuration(total)}',
+            coverUrl: randomCover(api, songs,
+                seed: 'album:${widget.album['id']}'.hashCode),
+            songs: songs,
+            showNumbers: true,
+            onPlayAll: songs.isEmpty ? null : () => player.playSongs(songs),
+            onDownloadAll: songs.isEmpty
+                ? null
+                : () async {
+                    final off = context.read<OfflineStore>();
+                    var n = 0;
+                    for (final s in songs) {
+                      if (await off.downloadTrack(api, s)) n++;
+                    }
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content:
+                              Text('Downloaded $n of ${songs.length} tracks')));
+                    }
+                  },
+            onPlay: (visible, start) => player.playSongs(visible, start: start),
           );
         },
       ),

@@ -1,4 +1,3 @@
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../player/player_controller.dart';
@@ -42,29 +41,13 @@ class _HomeTabState extends State<HomeTab> {
       if (songs.isEmpty) {
         return const Center(child: Text('Offline mode — no downloads yet'));
       }
-      return Column(
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(8),
-            color: Colors.orange.withValues(alpha: 0.2),
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Symbols.offline_bolt, size: 16),
-                SizedBox(width: 6),
-                Text('Offline mode — local library'),
-              ],
-            ),
-          ),
-          Expanded(
-            child: SongTable(
-              songs: songs,
-              showNumbers: true,
-              onPlay: (visible, start) => player.playSongs(visible, start: start),
-            ),
-          ),
-        ],
+      return SongCollectionView(
+        title: 'Offline',
+        stats: '${songs.length} local tracks (offline mode)',
+        songs: songs,
+        showNumbers: true,
+        onPlayAll: () => player.playSongs(songs),
+        onPlay: (visible, start) => player.playSongs(visible, start: start),
       );
     }
     return ListView(

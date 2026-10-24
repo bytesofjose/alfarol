@@ -321,17 +321,17 @@ class SectionHeader extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         if (onPlayAll != null)
-          MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                shape: const CircleBorder(),
-                padding: const EdgeInsets.all(8),
-                minimumSize: const Size(32, 32),
-              ),
-              onPressed: onPlayAll,
-              child: const Icon(Symbols.play_arrow, size: 18),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              shape: const CircleBorder(),
+              padding: const EdgeInsets.all(8),
+              minimumSize: const Size(32, 32),
+            ).copyWith(
+              mouseCursor:
+                  const WidgetStatePropertyAll(SystemMouseCursors.click),
             ),
+            onPressed: onPlayAll,
+            child: const Icon(Symbols.play_arrow, size: 18),
           ),
         const Spacer(),
         if (trailing != null) trailing!,
@@ -378,6 +378,13 @@ class SongColumn {
   final bool sortable;
 }
 
+String fmtAdded(dynamic v) {
+  if (v == null) return '';
+  final s = '$v';
+  if (s.length >= 10) return s.substring(0, 10);
+  return s;
+}
+
 const songColumns = [
   SongColumn('index', '#', false),
   SongColumn('cover', 'Cover', false),
@@ -386,6 +393,7 @@ const songColumns = [
   SongColumn('album', 'Album', true),
   SongColumn('year', 'Year', true),
   SongColumn('genre', 'Genre', true),
+  SongColumn('added', 'Added', true),
   SongColumn('format', 'Format', true),
   SongColumn('codec', 'Codec', false),
   SongColumn('bitrate', 'Bitrate', true),
@@ -400,6 +408,7 @@ dynamic _cellKey(Map<String, dynamic> s, String col) => switch (col) {
       'album' => '${s['album'] ?? ''}',
       'year' => (s['year'] ?? 0) as Object,
       'genre' => '${s['genre'] ?? ''}',
+      'added' => '${s['created'] ?? ''}',
       'format' => formatOf(s),
       'bitrate' => ((s['bitRate'] ?? 0) as num).toInt(),
       'duration' => ((s['duration'] ?? 0) as num).toInt(),
@@ -538,9 +547,12 @@ class _SongTableState extends State<SongTable> {
                   final dataCols =
                       cfg.columns.where((c) => c != 'more').toList();
                   final hasMore = cfg.columns.contains('more');
+                  final resolved =
+                      _resolvedWidths(cfg, dataCols, cons.maxWidth);
                   var total = 0.0;
-                  for (final id in dataCols) {
-                    total += _widthFor(cfg, id) + 8;
+                  for (var i = 0; i < dataCols.length; i++) {
+                    total += resolved[dataCols[i]]!;
+                    if (i < dataCols.length - 1) total += 8;
                   }
                   final width = total < cons.maxWidth ? cons.maxWidth : total;
                   return Column(
@@ -564,7 +576,8 @@ class _SongTableState extends State<SongTable> {
                                   scrollDirection: Axis.horizontal,
                                   child: SizedBox(
                                     width: width,
-                                    child: _headerCells(context, cfg, dataCols),
+                                    child: _headerCells(
+                                        context, cfg, dataCols, resolved),
                                   ),
                                 ),
                               ),
@@ -578,7 +591,7 @@ class _SongTableState extends State<SongTable> {
                         ),
                       Expanded(
                           child: _tableList(context, cfg, rows, visible,
-                              density, dataCols, hasMore)),
+                              density, dataCols, hasMore, resolved)),
                     ],
                   );
                 }),
@@ -612,7 +625,27 @@ class _SongTableState extends State<SongTable> {
     );
   }
 
-  int _flexFor(String id) => 0;
+  static const _flexWeights = {'title': 3.0, 'artist': 2.0, 'album': 2.0};
+
+  Map<String, double> _resolvedWidths(
+      TableConfig cfg, List<String> cols, double maxWidth) {
+    final base = <String, double>{for (final id in cols) id: _widthFor(cfg, id)};
+    if (!cfg.autoFit) return base;
+    var total = 0.0;
+    for (var i = 0; i < cols.length; i++) {
+      total += base[cols[i]]!;
+      if (i < cols.length - 1) total += 8;
+    }
+    if (total >= maxWidth) return base;
+    final flexIds = cols.where((id) => _flexWeights.containsKey(id)).toList();
+    if (flexIds.isEmpty) return base;
+    final totalW = flexIds.fold(0.0, (d, id) => d + _flexWeights[id]!);
+    final extra = maxWidth - total;
+    for (final id in flexIds) {
+      base[id] = base[id]! + extra * (_flexWeights[id]! / totalW);
+    }
+    return base;
+  }
 
   double _widthFor(TableConfig cfg, String id) => ((cfg.widths[id] ??
           const {
@@ -623,6 +656,7 @@ class _SongTableState extends State<SongTable> {
             'album': 180.0,
             'year': 52.0,
             'genre': 120.0,
+            'added': 96.0,
             'format': 64.0,
             'codec': 70.0,
             'bitrate': 76.0,
@@ -634,10 +668,12 @@ class _SongTableState extends State<SongTable> {
       .clamp(28.0, 600.0)
       .toDouble();
 
-  Widget _wrapCell(TableConfig cfg, String id, Widget content) {
-    final f = _flexFor(id);
-    if (f > 0) return Expanded(flex: f, child: content);
-    return SizedBox(width: _widthFor(cfg, id), child: content);
+  Widget _wrapCell(TableConfig cfg, String id, Widget content,
+      {Map<String, double>? widths}) {
+    final w = widths != null && widths.containsKey(id)
+        ? widths[id]!
+        : _widthFor(cfg, id);
+    return SizedBox(width: w, child: content);
   }
 
   void _moveColumn(TableConfig cfg, String from, String to) {
@@ -650,8 +686,8 @@ class _SongTableState extends State<SongTable> {
     context.read<SettingsStore>().saveTable();
   }
 
-  Widget _headerCells(
-      BuildContext context, TableConfig cfg, List<String> cols) {
+  Widget _headerCells(BuildContext context, TableConfig cfg,
+      List<String> cols, Map<String, double> widths) {
     Widget label(String id, String text) {
       final col = songColumns.firstWhere((c) => c.id == id);
       final active = cfg.sortColumn == id;
@@ -690,7 +726,7 @@ class _SongTableState extends State<SongTable> {
 
     Widget headerCell(String id) {
       final def = songColumns.firstWhere((c) => c.id == id);
-      final f = _flexFor(id);
+      final w = widths[id] ?? _widthFor(cfg, id);
       final headerLabel = id == 'liked'
           ? Center(child: label(id, def.label))
           : label(id, def.label);
@@ -718,10 +754,9 @@ class _SongTableState extends State<SongTable> {
         },
         builder: (ctx, _, __) => drag,
       );
-      if (f > 0) return Expanded(flex: f, child: target);
       return Stack(
         children: [
-          SizedBox(width: _widthFor(cfg, id), child: target),
+          SizedBox(width: w, child: target),
           Positioned(
             right: 0,
             top: 0,
@@ -763,7 +798,7 @@ class _SongTableState extends State<SongTable> {
   }
 
   Widget _headerCell(BuildContext context, TableConfig cfg, String id) {
-    return _headerCells(context, cfg, [id]);
+    return _headerCells(context, cfg, [id], {id: _widthFor(cfg, id)});
   }
 
   Widget _tableList(
@@ -773,7 +808,8 @@ class _SongTableState extends State<SongTable> {
       List<Map<String, dynamic>> visible,
       double density,
       List<String> dataCols,
-      bool hasMore) {
+      bool hasMore,
+      Map<String, double> widths) {
     final cols = dataCols;
     String? lastAlbum;
     return Container(
@@ -805,7 +841,8 @@ class _SongTableState extends State<SongTable> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (groupHeader != null) groupHeader,
-              _dataRow(context, cfg, s, gi, visible, density, cols, hasMore),
+              _dataRow(
+                  context, cfg, s, gi, visible, density, cols, hasMore, widths),
             ],
           );
         },
@@ -821,7 +858,8 @@ class _SongTableState extends State<SongTable> {
       List<Map<String, dynamic>> visible,
       double density,
       List<String> cols,
-      bool hasMore) {
+      bool hasMore,
+      Map<String, double> widths) {
     final player = context.watch<PlayerController>();
     final api = player.api;
     final isCurrent = player.currentSong?['id'] == s['id'];
@@ -876,6 +914,11 @@ class _SongTableState extends State<SongTable> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall);
+        case 'added':
+          return Text(fmtAdded(s['created']),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall);
         case 'format':
           return FormatBadge(song: s);
         case 'codec':
@@ -888,6 +931,7 @@ class _SongTableState extends State<SongTable> {
               style: Theme.of(context).textTheme.bodySmall);
         case 'liked':
           return IconButton(
+            mouseCursor: SystemMouseCursors.click,
             tooltip: starred ? 'Unlike' : 'Like',
             icon: Icon(starred ? Symbols.favorite : Symbols.favorite_border,
                 color: starred ? Colors.pinkAccent : null),
@@ -945,7 +989,7 @@ class _SongTableState extends State<SongTable> {
                 child: Row(
                   children: [
                     for (var i = 0; i < cols.length; i++) ...[
-                      _wrapCell(cfg, cols[i], content(cols[i])),
+                      _wrapCell(cfg, cols[i], content(cols[i]), widths: widths),
                       if (i < cols.length - 1) const SizedBox(width: 8),
                     ],
                   ],
@@ -1411,23 +1455,25 @@ class CollectionBanner extends StatelessWidget {
                       const SizedBox(height: 12),
                       Row(
                         children: [
-                          MouseRegion(
-                            cursor: SystemMouseCursors.click,
-                            child: FilledButton.icon(
-                              onPressed: onPlayAll,
-                              icon: const Icon(Symbols.play_arrow),
-                              label: const Text('Play all'),
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom().copyWith(
+                              mouseCursor: const WidgetStatePropertyAll(
+                                  SystemMouseCursors.click),
                             ),
+                            onPressed: onPlayAll,
+                            icon: const Icon(Symbols.play_arrow),
+                            label: const Text('Play all'),
                           ),
                           if (onDownloadAll != null) ...[
                             const SizedBox(width: 8),
-                            MouseRegion(
-                              cursor: SystemMouseCursors.click,
-                              child: OutlinedButton.icon(
-                                onPressed: onDownloadAll,
-                                icon: const Icon(Symbols.download),
-                                label: const Text('Download'),
+                            OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom().copyWith(
+                                mouseCursor: const WidgetStatePropertyAll(
+                                    SystemMouseCursors.click),
                               ),
+                              onPressed: onDownloadAll,
+                              icon: const Icon(Symbols.download),
+                              label: const Text('Download'),
                             ),
                           ],
                         ],
@@ -1440,6 +1486,62 @@ class CollectionBanner extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+// ---------- Shared song collection skeleton ----------
+
+class SongCollectionView extends StatelessWidget {
+  const SongCollectionView({
+    super.key,
+    required this.title,
+    required this.stats,
+    required this.songs,
+    required this.onPlay,
+    this.coverUrl,
+    this.onPlayAll,
+    this.onDownloadAll,
+    this.showNumbers = false,
+    this.pagination,
+    this.onRemove,
+    this.middle,
+  });
+
+  final String title;
+  final String stats;
+  final List<Map<String, dynamic>> songs;
+  final void Function(List<Map<String, dynamic>> visible, int start) onPlay;
+  final String? coverUrl;
+  final VoidCallback? onPlayAll;
+  final VoidCallback? onDownloadAll;
+  final bool showNumbers;
+  final String? pagination;
+  final Future<void> Function(Map<String, dynamic> song)? onRemove;
+  final Widget? middle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        CollectionBanner(
+          title: title,
+          stats: stats,
+          coverUrl: coverUrl,
+          onPlayAll: onPlayAll,
+          onDownloadAll: onDownloadAll,
+        ),
+        if (middle != null) middle!,
+        Expanded(
+          child: SongTable(
+            songs: songs,
+            showNumbers: showNumbers,
+            pagination: pagination,
+            onRemove: onRemove,
+            onPlay: onPlay,
+          ),
+        ),
+      ],
     );
   }
 }

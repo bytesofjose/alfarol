@@ -133,15 +133,15 @@ class PlayerBar extends StatelessWidget {
                     tooltip: 'Previous',
                     icon: const Icon(Symbols.skip_previous),
                     onPressed: () => player.prev()),
-                MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                        shape: const CircleBorder(),
-                        padding: const EdgeInsets.all(12)),
-                    onPressed: player.toggle,
-                    child: Icon(playing ? Symbols.pause : Symbols.play_arrow),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                      shape: const CircleBorder(),
+                      padding: const EdgeInsets.all(12)).copyWith(
+                    mouseCursor: const WidgetStatePropertyAll(
+                        SystemMouseCursors.click),
                   ),
+                  onPressed: player.toggle,
+                  child: Icon(playing ? Symbols.pause : Symbols.play_arrow),
                 ),
                 IconButton(
                     mouseCursor: SystemMouseCursors.click,
@@ -180,11 +180,10 @@ class PlayerBar extends StatelessWidget {
               Expanded(
                 child: Align(
                   alignment: Alignment.centerRight,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         if (song != null)
                           IconButton(
@@ -259,7 +258,6 @@ class PlayerBar extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
             ],
           ),
           LayoutBuilder(builder: (context, cons) {

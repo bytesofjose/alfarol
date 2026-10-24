@@ -44,23 +44,15 @@ class _SongsTabState extends State<SongsTab> {
       if (songs.isEmpty) {
         return const Center(child: Text('No downloads yet — open an album and tap Download'));
       }
-      return Column(
-        children: [
-          CollectionBanner(
-            title: 'Songs',
-            stats:
-                '${songs.length} downloaded track${songs.length == 1 ? '' : 's'} · ${fmtDuration(songs.fold(Duration.zero, (d, s) => d + Duration(seconds: ((s['duration'] ?? 0) as num).toInt())))}',
-                coverUrl: randomCover(player.api, songs, seed: 'favorites'.hashCode),
-            onPlayAll: () => player.playSongs(songs),
-          ),
-          Expanded(
-            child: SongTable(
-              songs: songs,
-              showNumbers: true,
-              onPlay: (visible, start) => player.playSongs(visible, start: start),
-            ),
-          ),
-        ],
+      return SongCollectionView(
+        title: 'Songs',
+        stats:
+            '${songs.length} downloaded track${songs.length == 1 ? '' : 's'} · ${fmtDuration(songs.fold(Duration.zero, (d, s) => d + Duration(seconds: ((s['duration'] ?? 0) as num).toInt())))}',
+        coverUrl: randomCover(player.api, songs, seed: 'favorites'.hashCode),
+        songs: songs,
+        showNumbers: true,
+        onPlayAll: () => player.playSongs(songs),
+        onPlay: (visible, start) => player.playSongs(visible, start: start),
       );
     }
     return FutureBuilder<List<Map<String, dynamic>>>(
@@ -104,39 +96,31 @@ class _SongsTabState extends State<SongsTab> {
             Duration.zero, (d, s) => d + Duration(seconds: ((s['duration'] ?? 0) as num).toInt()));
         return RefreshIndicator(
           onRefresh: () async => setState(() => _load(force: true)),
-          child: Column(
-          children: [
-            CollectionBanner(
-              title: 'Songs',
-              stats: '${songs.length} tracks · ${fmtDuration(total)}',
-              coverUrl: randomCover(player.api, songs, seed: 'songs'.hashCode),
-              onPlayAll: songs.isEmpty ? null : () => player.playSongs(songs),
-              onDownloadAll: songs.isEmpty
-                  ? null
-                  : () async {
-                      final off = context.read<OfflineStore>();
-                      final api = player.api!;
-                      var n = 0;
-                      for (final s in songs) {
-                        if (await off.downloadTrack(api, s)) n++;
-                      }
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            content:
-                                Text('Downloaded $n of ${songs.length} tracks')));
-                      }
-                    },
-            ),
-            Expanded(
-              child: SongTable(
-                songs: songs,
-                showNumbers: true,
-                pagination: 'paged',
-                onPlay: (visible, start) => player.playSongs(visible, start: start),
-              ),
-            ),
-          ],
-        ),
+          child: SongCollectionView(
+            title: 'Songs',
+            stats: '${songs.length} tracks · ${fmtDuration(total)}',
+            coverUrl: randomCover(player.api, songs, seed: 'songs'.hashCode),
+            songs: songs,
+            showNumbers: true,
+            pagination: 'paged',
+            onPlayAll: songs.isEmpty ? null : () => player.playSongs(songs),
+            onDownloadAll: songs.isEmpty
+                ? null
+                : () async {
+                    final off = context.read<OfflineStore>();
+                    final api = player.api!;
+                    var n = 0;
+                    for (final s in songs) {
+                      if (await off.downloadTrack(api, s)) n++;
+                    }
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content:
+                              Text('Downloaded $n of ${songs.length} tracks')));
+                    }
+                  },
+            onPlay: (visible, start) => player.playSongs(visible, start: start),
+          ),
         );
       },
     );
@@ -286,33 +270,25 @@ class _FavoritesTabState extends State<FavoritesTab> {
             Duration.zero, (d, s) => d + Duration(seconds: ((s['duration'] ?? 0) as num).toInt()));
         return RefreshIndicator(
           onRefresh: () async => _load(force: true),
-          child: Column(
-            children: [
-              CollectionBanner(
-                title: 'Favorites',
-                stats: '${songs.length} liked track${songs.length == 1 ? '' : 's'} · ${fmtDuration(total)}',
+          child: SongCollectionView(
+            title: 'Favorites',
+            stats: '${songs.length} liked track${songs.length == 1 ? '' : 's'} · ${fmtDuration(total)}',
             coverUrl: randomCover(player.api, songs, seed: 'local'.hashCode),
-                onPlayAll: () => player.playSongs(songs),
-                onDownloadAll: () async {
-                  final off = context.read<OfflineStore>();
-                  final api = player.api!;
-                  var n = 0;
-                  for (final s in songs) {
-                    if (await off.downloadTrack(api, s)) n++;
-                  }
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                        content: Text('Downloaded $n of ${songs.length} tracks')));
-                  }
-                },
-              ),
-              Expanded(
-                child: SongTable(
-                  songs: songs,
-                  onPlay: (visible, start) => player.playSongs(visible, start: start),
-                ),
-              ),
-            ],
+            songs: songs,
+            onPlayAll: () => player.playSongs(songs),
+            onDownloadAll: () async {
+              final off = context.read<OfflineStore>();
+              final api = player.api!;
+              var n = 0;
+              for (final s in songs) {
+                if (await off.downloadTrack(api, s)) n++;
+              }
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text('Downloaded $n of ${songs.length} tracks')));
+              }
+            },
+            onPlay: (visible, start) => player.playSongs(visible, start: start),
           ),
         );
       },
@@ -343,15 +319,42 @@ class _LocalTabState extends State<LocalTab> {
     final songs = local.songs;
     final total = songs.fold(
         Duration.zero, (d, s) => d + Duration(seconds: ((s['duration'] ?? 0) as num).toInt()));
+    if (local.scanning || songs.isEmpty) {
+      return Column(
+        children: [
+          CollectionBanner(
+            title: 'This device',
+            stats: local.hasLibrary
+                ? '${songs.length} local track${songs.length == 1 ? '' : 's'} · ${fmtDuration(total)}'
+                : 'Add a music folder to build your local library',
+            onPlayAll: songs.isEmpty ? null : () => player.playLocal(songs),
+          ),
+          _folderControls(context, local, player),
+          Expanded(
+            child: local.scanning
+                ? const Center(child: CircularProgressIndicator())
+                : const Center(child: Text('No local audio files found')),
+          ),
+        ],
+      );
+    }
+    return SongCollectionView(
+      title: 'This device',
+      stats:
+          '${songs.length} local track${songs.length == 1 ? '' : 's'} · ${fmtDuration(total)}',
+      songs: songs,
+      showNumbers: true,
+      onPlayAll: () => player.playLocal(songs),
+      onPlay: (visible, start) => player.playLocal(visible, start: start),
+      middle: _folderControls(context, local, player),
+    );
+  }
+
+  Widget _folderControls(
+      BuildContext context, LocalStore local, PlayerController player) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        CollectionBanner(
-          title: 'This device',
-          stats: local.hasLibrary
-              ? '${songs.length} local track${songs.length == 1 ? '' : 's'} · ${fmtDuration(total)}'
-              : 'Add a music folder to build your local library',
-          onPlayAll: songs.isEmpty ? null : () => player.playLocal(songs),
-        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: Row(
@@ -407,17 +410,6 @@ class _LocalTabState extends State<LocalTab> {
               ],
             ),
           ),
-        Expanded(
-          child: local.scanning
-              ? const Center(child: CircularProgressIndicator())
-              : songs.isEmpty
-                  ? const Center(child: Text('No local audio files found'))
-                  : SongTable(
-                      songs: songs,
-                      showNumbers: true,
-                      onPlay: (visible, start) => player.playLocal(visible, start: start),
-                    ),
-        ),
       ],
     );
   }

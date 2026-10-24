@@ -155,44 +155,36 @@ class _PlaylistPageState extends State<PlaylistPage> {
           final songs = ((snap.data?['entry'] as List?) ?? []).cast<Map<String, dynamic>>();
           final total = songs.fold(Duration.zero,
               (d, s) => d + Duration(seconds: ((s['duration'] ?? 0) as num).toInt()));
-          return Column(
-            children: [
-              CollectionBanner(
-                title: '${widget.playlist['name'] ?? 'Playlist'}',
-                stats: '${songs.length} tracks · ${fmtDuration(total)}',
-                coverUrl: randomCover(api, songs,
-                    seed: 'playlist:${widget.playlist['id']}'.hashCode),
-                onPlayAll: songs.isEmpty ? null : () => player.playSongs(songs),
-                onDownloadAll: songs.isEmpty
-                    ? null
-                    : () async {
-                        final off = context.read<OfflineStore>();
-                        var n = 0;
-                        for (final s in songs) {
-                          if (await off.downloadTrack(api, s)) n++;
-                        }
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                              content:
-                                  Text('Downloaded $n of ${songs.length} tracks')));
-                        }
-                      },
-              ),
-              Expanded(
-                child: SongTable(
-                  songs: songs,
-                  showNumbers: true,
-                  onPlay: (visible, start) => player.playSongs(visible, start: start),
-                  onRemove: (song) async {
-                    final idx = songs.indexWhere((s) => s['id'] == song['id']);
-                    if (idx < 0) return;
-                    await api.updatePlaylist(widget.playlist['id'] as String,
-                        songIndexesToRemove: [idx]);
-                    _load(force: true);
+          return SongCollectionView(
+            title: '${widget.playlist['name'] ?? 'Playlist'}',
+            stats: '${songs.length} tracks · ${fmtDuration(total)}',
+            coverUrl: randomCover(api, songs,
+                seed: 'playlist:${widget.playlist['id']}'.hashCode),
+            songs: songs,
+            showNumbers: true,
+            onPlayAll: songs.isEmpty ? null : () => player.playSongs(songs),
+            onDownloadAll: songs.isEmpty
+                ? null
+                : () async {
+                    final off = context.read<OfflineStore>();
+                    var n = 0;
+                    for (final s in songs) {
+                      if (await off.downloadTrack(api, s)) n++;
+                    }
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content:
+                              Text('Downloaded $n of ${songs.length} tracks')));
+                    }
                   },
-                ),
-              ),
-            ],
+            onPlay: (visible, start) => player.playSongs(visible, start: start),
+            onRemove: (song) async {
+              final idx = songs.indexWhere((s) => s['id'] == song['id']);
+              if (idx < 0) return;
+              await api.updatePlaylist(widget.playlist['id'] as String,
+                  songIndexesToRemove: [idx]);
+              _load(force: true);
+            },
           );
         },
       ),
@@ -353,11 +345,14 @@ class _SearchViewPageState extends State<SearchViewPage> {
                     }
                     if (snap.hasError) return Center(child: Text('Failed: ${snap.error}'));
                     final songs = snap.data?['songs'] ?? [];
-                    if (songs.isEmpty) return const Center(child: Text('No results'));
-                    return SongTable(
-                      songs: songs,
-                      onPlay: (visible, start) => player.playSongs(visible, start: start),
-                    );
+                if (songs.isEmpty) return const Center(child: Text('No results'));
+                return SongCollectionView(
+                  title: 'Results',
+                  stats: '${songs.length} tracks',
+                  songs: songs,
+                  onPlayAll: () => player.playSongs(songs),
+                  onPlay: (visible, start) => player.playSongs(visible, start: start),
+                );
                   },
                 ),
         ),
@@ -399,13 +394,17 @@ class _SearchPageState extends State<SearchPage> {
     final player = context.watch<PlayerController>();
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: TextField(
           controller: query,
           decoration: const InputDecoration(hintText: 'Songs, artists and more', border: InputBorder.none),
           autofocus: widget.initial == null,
           onSubmitted: (_) => _run(),
         ),
-        actions: [IconButton(mouseCursor: SystemMouseCursors.click, icon: const Icon(Symbols.search), onPressed: _run)],
+        actions: [
+          IconButton(mouseCursor: SystemMouseCursors.click, icon: const Icon(Symbols.search), tooltip: 'Search', onPressed: _run),
+          IconButton(mouseCursor: SystemMouseCursors.click, icon: const Icon(Symbols.close), tooltip: 'Close', onPressed: () => Navigator.pop(context)),
+        ],
       ),
       body: _future == null
           ? const Center(child: Text('Search your husky library'))
