@@ -357,13 +357,9 @@ class _ShellState extends State<Shell> {
     if (api == null || !mounted) return;
     try {
       final all = await api.getNowPlaying();
-      final me = api.username;
       if (!mounted) return;
       setState(() {
-        _nowPlaying = all.where((e) {
-          final u = '${e['username'] ?? e['user'] ?? ''}';
-          return u.isNotEmpty && u != me;
-        }).toList();
+        _nowPlaying = all;
       });
     } catch (_) {}
     if (!mounted) return;
@@ -575,8 +571,9 @@ class TopBar extends StatelessWidget {
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
       ),
-      child: Row(
-        children: [
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
           IconButton(
             mouseCursor: SystemMouseCursors.click,
             tooltip: 'Back',

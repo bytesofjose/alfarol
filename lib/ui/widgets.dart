@@ -114,6 +114,63 @@ class FormatBadge extends StatelessWidget {
   }
 }
 
+class HoverCover extends StatefulWidget {
+  const HoverCover({
+    super.key,
+    required this.url,
+    required this.size,
+    this.radius = 6,
+    this.onPlay,
+    this.onOpen,
+  });
+
+  final String url;
+  final double size;
+  final double radius;
+  final VoidCallback? onPlay;
+  final VoidCallback? onOpen;
+
+  @override
+  State<HoverCover> createState() => _HoverCoverState();
+}
+
+class _HoverCoverState extends State<HoverCover> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: widget.onOpen,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Cover(url: widget.url, size: widget.size, radius: widget.radius),
+            if (_hover)
+              Container(
+                width: widget.size == double.infinity ? null : widget.size,
+                height: widget.size == double.infinity ? null : widget.size,
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(widget.radius),
+                ),
+                child: IconButton(
+                  mouseCursor: SystemMouseCursors.click,
+                  tooltip: 'Play',
+                  icon: const Icon(Symbols.play_arrow, color: Colors.white),
+                  onPressed: widget.onPlay,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class SongRow extends StatelessWidget {
   const SongRow({super.key, required this.song, this.onTap, this.number});
 
@@ -134,15 +191,13 @@ class SongRow extends StatelessWidget {
       selected: isCurrent,
       leading: api == null
           ? null
-          : InkWell(
-              mouseCursor: SystemMouseCursors.click,
-              borderRadius: BorderRadius.circular(6),
-              onTap: () => openCinema(context),
-              child: Cover(
-                  url: api.coverUrl(
-                      ((song['coverArt'] ?? song['albumId'] ?? song['id'])).toString(),
-                      size: 100),
-                  size: 44),
+          : HoverCover(
+              url: api.coverUrl(
+                  ((song['coverArt'] ?? song['albumId'] ?? song['id'])).toString(),
+                  size: 100),
+              size: 44,
+              onPlay: onTap,
+              onOpen: () => openCinema(context),
             ),
       title: Row(
         children: [
@@ -324,12 +379,14 @@ class SongTable extends StatefulWidget {
 
 class _SongTableState extends State<SongTable> {
   final filterCtl = TextEditingController();
+  final _hCtrl = ScrollController();
   String filter = '';
   int page = 0;
 
   @override
   void dispose() {
     filterCtl.dispose();
+    _hCtrl.dispose();
     super.dispose();
   }
 
@@ -421,23 +478,52 @@ class _SongTableState extends State<SongTable> {
           child: cfg.display == 'grid'
               ? _gridBody(context, cfg, visible, density)
               : LayoutBuilder(builder: (ctx, cons) {
-                  var total = 32.0;
-                  for (final id in cfg.columns) {
+                  final dataCols =
+                      cfg.columns.where((c) => c != 'more').toList();
+                  final hasMore = cfg.columns.contains('more');
+                  var total = 0.0;
+                  for (final id in dataCols) {
                     total += _widthFor(cfg, id) + 8;
                   }
                   final width = total < cons.maxWidth ? cons.maxWidth : total;
-                  return SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: SizedBox(
-                      width: width,
-                      child: Column(
-                        children: [
-                          if (cfg.showHeader) _headerRow(context, cfg),
-                          Expanded(
-                              child: _tableList(context, cfg, rows, visible, density)),
-                        ],
-                      ),
-                    ),
+                  return Column(
+                    children: [
+                      if (cfg.showHeader)
+                        Container(
+                          decoration: cfg.columnBorders
+                              ? BoxDecoration(
+                                  border: Border(
+                                      bottom: BorderSide(
+                                          color: Theme.of(context)
+                                              .dividerColor)))
+                              : null,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 2),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: SingleChildScrollView(
+                                  controller: _hCtrl,
+                                  scrollDirection: Axis.horizontal,
+                                  child: SizedBox(
+                                    width: width,
+                                    child: _headerCells(
+                                        context, cfg, dataCols),
+                                  ),
+                                ),
+                              ),
+                              if (hasMore)
+                                SizedBox(
+                                  width: _widthFor(cfg, 'more'),
+                                  child: _headerCell(context, cfg, 'more'),
+                                ),
+                            ],
+                          ),
+                        ),
+                      Expanded(
+                          child: _tableList(context, cfg, rows, visible,
+                              density, dataCols, hasMore)),
+                    ],
                   );
                 }),
         ),
@@ -507,7 +593,8 @@ class _SongTableState extends State<SongTable> {
     context.read<SettingsStore>().saveTable();
   }
 
-  Widget _headerRow(BuildContext context, TableConfig cfg) {
+  Widget _headerCells(
+      BuildContext context, TableConfig cfg, List<String> cols) {
     Widget label(String id, String text) {
       final col = songColumns.firstWhere((c) => c.id == id);
       final active = cfg.sortColumn == id;
@@ -607,25 +694,22 @@ class _SongTableState extends State<SongTable> {
       );
     }
 
-    return Container(
-      decoration: cfg.columnBorders
-          ? BoxDecoration(
-              border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)))
-          : null,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      child: Row(
-        children: [
-          for (var i = 0; i < cfg.columns.length; i++) ...[
-            headerCell(cfg.columns[i]),
-            if (i < cfg.columns.length - 1) const SizedBox(width: 8),
-          ],
+    return Row(
+      children: [
+        for (var i = 0; i < cols.length; i++) ...[
+          headerCell(cols[i]),
+          if (i < cols.length - 1) const SizedBox(width: 8),
         ],
-      ),
+      ],
     );
   }
+  Widget _headerCell(BuildContext context, TableConfig cfg, String id) {
+    return _headerCells(context, cfg, [id]);
+  }
+
   Widget _tableList(BuildContext context, TableConfig cfg, List<Map<String, dynamic>> rows,
-      List<Map<String, dynamic>> visible, double density) {
-    final cols = cfg.columns;
+      List<Map<String, dynamic>> visible, double density, List<String> dataCols, bool hasMore) {
+    final cols = dataCols;
     String? lastAlbum;
     return Container(
       decoration: cfg.columnBorders
@@ -654,7 +738,7 @@ class _SongTableState extends State<SongTable> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (groupHeader != null) groupHeader,
-              _dataRow(context, cfg, s, gi, visible, density, cols),
+              _dataRow(context, cfg, s, gi, visible, density, cols, hasMore),
             ],
           );
         },
@@ -663,7 +747,7 @@ class _SongTableState extends State<SongTable> {
   }
 
   Widget _dataRow(BuildContext context, TableConfig cfg, Map<String, dynamic> s, int gi,
-      List<Map<String, dynamic>> visible, double density, List<String> cols) {
+      List<Map<String, dynamic>> visible, double density, List<String> cols, bool hasMore) {
     final player = context.watch<PlayerController>();
     final api = player.api;
     final isCurrent = player.currentSong?['id'] == s['id'];
@@ -680,19 +764,14 @@ class _SongTableState extends State<SongTable> {
           return Text(widget.showNumbers ? '${gi + 1}' : '•',
               style: Theme.of(context).textTheme.bodySmall);
         case 'cover':
-          final coverWidget = api == null
-              ? const SizedBox.shrink()
-              : Cover(
-                  url: api.coverUrl(
-                      ((s['coverArt'] ?? s['albumId'] ?? s['id'])).toString(),
-                      size: 100),
-                  size: coverSize,
-                  radius: 6);
-          return InkWell(
-            mouseCursor: SystemMouseCursors.click,
-            borderRadius: BorderRadius.circular(6),
-            onTap: () => openCinema(context),
-            child: coverWidget,
+          if (api == null) return const SizedBox.shrink();
+          return HoverCover(
+            url: api.coverUrl(
+                ((s['coverArt'] ?? s['albumId'] ?? s['id'])).toString(),
+                size: 100),
+            size: coverSize,
+            onPlay: () => widget.onPlay(visible, visible.indexOf(s)),
+            onOpen: () => openCinema(context),
           );
         case 'title':
           return Row(
@@ -770,11 +849,27 @@ class _SongTableState extends State<SongTable> {
         ),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            for (var i = 0; i < cols.length; i++) ...[
-              _wrapCell(cfg, cols[i], content(cols[i])),
-              if (i < cols.length - 1) const SizedBox(width: 8),
-            ],
+            Expanded(
+              child: SingleChildScrollView(
+                controller: _hCtrl,
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < cols.length; i++) ...[
+                      _wrapCell(cfg, cols[i], content(cols[i])),
+                      if (i < cols.length - 1) const SizedBox(width: 8),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            if (hasMore)
+              SizedBox(
+                width: _widthFor(cfg, 'more'),
+                child: Center(child: content('more')),
+              ),
           ],
         ),
       ),

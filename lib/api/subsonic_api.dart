@@ -160,7 +160,8 @@ class SubsonicApi {
 
   Future<void> star(String id) => _get('star.view', {'id': id});
   Future<void> unstar(String id) => _get('unstar.view', {'id': id});
-  Future<void> scrobble(String id) => _get('scrobble.view', {'id': id, 'submission': 'true'});
+  Future<void> scrobble(String id, {bool submission = true}) =>
+      _get('scrobble.view', {'id': id, 'submission': submission ? 'true' : 'false'});
 
   Future<List<Map<String, dynamic>>> getRandomSongs({int size = 25, String? genre, int? fromYear, int? toYear}) async {
     final extra = <String, String>{'size': '$size'};
