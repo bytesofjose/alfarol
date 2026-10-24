@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:window_manager/window_manager.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
@@ -21,6 +22,19 @@ import 'widgets/husky_mascot.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   print('alfarol build-20261023E starting'); // ignore: avoid_print
+  await windowManager.ensureInitialized();
+  await windowManager.waitUntilReadyToShow(
+    const WindowOptions(
+      size: Size(1280, 800),
+      minimumSize: Size(800, 600),
+      center: true,
+      titleBarStyle: TitleBarStyle.hidden,
+    ),
+    () async {
+      await windowManager.show();
+      await windowManager.focus();
+    },
+  );
   if (!await _takeInstanceLock()) {
     try {
       await Process.run('notify-send', [
@@ -579,14 +593,16 @@ class TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final servers = context.watch<ServerStore>();
     final current = servers.current;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
-      ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
+    return DragToMoveArea(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          border:
+              Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
           IconButton(
             mouseCursor: SystemMouseCursors.click,
             tooltip: 'Back',
@@ -619,63 +635,7 @@ class TopBar extends StatelessWidget {
             ),
           ),
           const Spacer(),
-          MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: PopupMenuButton<String>(
-              tooltip: 'Library source',
-            child: Chip(
-              avatar: CircleAvatar(
-                  child: Text(
-                      (current?.name.isNotEmpty == true ? current!.name[0] : 'N')
-                          .toUpperCase(),
-                      style: const TextStyle(fontSize: 12))),
-              label: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(current?.name ?? 'server'),
-                  const Icon(Symbols.arrow_drop_down, size: 18),
-                ],
-              ),
-            ),
-            onSelected: (v) async {
-              if (v == '__manage__') {
-                if (context.mounted) {
-                  await showDialog(
-                      context: context,
-                      builder: (_) => const ManageServersDialog());
-                }
-                return;
-              }
-              final p = servers.servers.where((s) => s.id == v);
-              if (p.isNotEmpty) await onSwitchServer(p.first);
-            },
-            itemBuilder: (_) => [
-              for (final s in servers.servers)
-                PopupMenuItem(
-                  value: s.id,
-                  child: Row(
-                    children: [
-                      if (s.id == servers.currentId)
-                        const Icon(Symbols.check, size: 18),
-                      if (s.id == servers.currentId) const SizedBox(width: 6),
-                      Expanded(child: Text('${s.name} (${s.username})')),
-                    ],
-                  ),
-                ),
-              const PopupMenuDivider(),
-              const PopupMenuItem(
-                value: '__manage__',
-                child: Row(children: [
-                  Icon(Symbols.settings, size: 18),
-                  SizedBox(width: 6),
-                  Text('Manage servers…'),
-                ]),
-              ),
-            ],
-          ),
-          ),
           if (nowPlaying.isNotEmpty) ...[
-            const SizedBox(width: 8),
             MouseRegion(
               cursor: SystemMouseCursors.click,
               child: GestureDetector(
@@ -734,14 +694,96 @@ class TopBar extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(width: 8),
           ],
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: PopupMenuButton<String>(
+              tooltip: 'Library source',
+            child: Chip(
+              avatar: CircleAvatar(
+                  child: Text(
+                      (current?.name.isNotEmpty == true ? current!.name[0] : 'N')
+                          .toUpperCase(),
+                      style: const TextStyle(fontSize: 12))),
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(current?.name ?? 'server'),
+                  const Icon(Symbols.arrow_drop_down, size: 18),
+                ],
+              ),
+            ),
+            onSelected: (v) async {
+              if (v == '__manage__') {
+                if (context.mounted) {
+                  await showDialog(
+                      context: context,
+                      builder: (_) => const ManageServersDialog());
+                }
+                return;
+              }
+              final p = servers.servers.where((s) => s.id == v);
+              if (p.isNotEmpty) await onSwitchServer(p.first);
+            },
+            itemBuilder: (_) => [
+              for (final s in servers.servers)
+                PopupMenuItem(
+                  value: s.id,
+                  child: Row(
+                    children: [
+                      if (s.id == servers.currentId)
+                        const Icon(Symbols.check, size: 18),
+                      if (s.id == servers.currentId) const SizedBox(width: 6),
+                      Expanded(child: Text('${s.name} (${s.username})')),
+                    ],
+                  ),
+                ),
+              const PopupMenuDivider(),
+              const PopupMenuItem(
+                value: '__manage__',
+                child: Row(children: [
+                  Icon(Symbols.settings, size: 18),
+                  SizedBox(width: 6),
+                  Text('Manage servers…'),
+                ]),
+              ),
+            ],
+          ),
+          ),
           IconButton(
             mouseCursor: SystemMouseCursors.click,
             icon: const Icon(Symbols.settings),
             tooltip: 'Settings',
             onPressed: onSettings,
           ),
-        ],
+          const SizedBox(width: 4),
+          IconButton(
+            mouseCursor: SystemMouseCursors.click,
+            icon: const Icon(Symbols.remove),
+            tooltip: 'Minimize',
+            onPressed: () => windowManager.minimize(),
+          ),
+          IconButton(
+            mouseCursor: SystemMouseCursors.click,
+            icon: const Icon(Symbols.crop_square),
+            tooltip: 'Maximize',
+            onPressed: () async {
+              if (await windowManager.isMaximized()) {
+                await windowManager.unmaximize();
+              } else {
+                await windowManager.maximize();
+              }
+            },
+          ),
+          IconButton(
+            mouseCursor: SystemMouseCursors.click,
+            icon: const Icon(Symbols.close),
+            tooltip: 'Close',
+            onPressed: () => windowManager.close(),
+          ),
+          ],
+        ),
       ),
     );
   }
