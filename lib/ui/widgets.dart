@@ -302,14 +302,17 @@ class SectionHeader extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         if (onPlayAll != null)
-          FilledButton(
-            style: FilledButton.styleFrom(
-              shape: const CircleBorder(),
-              padding: const EdgeInsets.all(8),
-              minimumSize: const Size(32, 32),
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                shape: const CircleBorder(),
+                padding: const EdgeInsets.all(8),
+                minimumSize: const Size(32, 32),
+              ),
+              onPressed: onPlayAll,
+              child: const Icon(Symbols.play_arrow, size: 18),
             ),
-            onPressed: onPlayAll,
-            child: const Icon(Symbols.play_arrow, size: 18),
           ),
         const Spacer(),
         if (trailing != null) trailing!,
