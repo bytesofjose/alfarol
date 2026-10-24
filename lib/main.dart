@@ -405,17 +405,6 @@ class _ShellState extends State<Shell> {
     setState(() {});
   }
 
-  List<Section> get _sections => const [
-        Section.home,
-        Section.search,
-        Section.songs,
-        Section.favorites,
-        Section.albums,
-        Section.artists,
-        Section.local,
-      ];
-
-
   void _goSection(Section s) {
     if (s == section) return;
     setState(() {

@@ -37,6 +37,18 @@ class SubsonicApi {
     return Uri.parse('${base}rest/$endpoint').replace(queryParameters: params);
   }
 
+  /// Stable-salt URI for embeddable resources (cover art). Subsonic auth
+  /// accepts any salt as long as token matches, so a fixed salt keeps the
+  /// URL identical across builds — required for Flutter's ImageCache to hit.
+  /// (Per-build timestamps here caused every cover to refetch on each
+  /// rebuild, flashing the whole UI on play/pause/seek.)
+  Uri _stableUri(String endpoint, [Map<String, String> extra = const {}]) {
+    const salt = 'alfarol-cover';
+    final params = {..._authParams(salt), ...extra};
+    final base = baseUrl.endsWith('/') ? baseUrl : '$baseUrl/';
+    return Uri.parse('${base}rest/$endpoint').replace(queryParameters: params);
+  }
+
   Future<Map<String, dynamic>> _get(String endpoint, [Map<String, String> extra = const {}]) async {
     final res = await http.get(_uri(endpoint, extra)).timeout(const Duration(seconds: 15));
     if (res.statusCode != 200) throw StateError('HTTP ${res.statusCode}');
@@ -103,7 +115,7 @@ class SubsonicApi {
   }
 
   String coverUrl(String id, {int size = 300}) {
-    return _uri('getCoverArt.view', {'id': id, 'size': '$size'}).toString();
+    return _stableUri('getCoverArt.view', {'id': id, 'size': '$size'}).toString();
   }
 
   Future<List<Map<String, dynamic>>> getPlaylists() async {
