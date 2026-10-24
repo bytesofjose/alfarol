@@ -7,7 +7,7 @@ import 'package:shimmer/shimmer.dart';
 import '../player/player_controller.dart';
 import '../settings.dart';
 import '../api/subsonic_api.dart';
-import 'now_playing.dart';
+import 'cinema.dart';
 
 /// Tab-level future cache: survives remounts (tab navigation) so lists
 /// don't refetch on every visit. Cleared on server switch.
@@ -48,7 +48,7 @@ String? randomCover(SubsonicApi? api, List<Map<String, dynamic>> songs,
 
 void openCinema(BuildContext context) {
   Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => const NowPlayingPage()));
+      .push(MaterialPageRoute(builder: (_) => const CinemaPage()));
 }
 
 String fmtDuration(Duration d) {
@@ -143,6 +143,7 @@ class _FormatBadgeState extends State<FormatBadge>
   Widget build(BuildContext context) {
     final fmt = formatOf(widget.song);
     if (fmt.isEmpty) return const SizedBox.shrink();
+    final store = context.watch<SettingsStore>();
     final pill = badgePill(context, widget.song);
     final ctl = _ctl;
     if (!widget.animated || ctl == null) {
@@ -154,16 +155,33 @@ class _FormatBadgeState extends State<FormatBadge>
         ],
       );
     }
-    if (context.watch<SettingsStore>().badgeShimmer) {
-      return ShimmerFormatBadge(song: widget.song);
+    if (!store.badgeShimmer) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(' '),
+          pill,
+        ],
+      );
     }
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Text(' '),
-        pill,
-      ],
-    );
+    if (store.badgeSolid) {
+      return RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: ctl,
+          builder: (context, _) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(' '),
+              CustomPaint(
+                foregroundPainter: _BadgeSheen(phase: ctl.value),
+                child: pill,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return ShimmerFormatBadge(song: widget.song);
   }
 }
 
