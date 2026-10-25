@@ -382,8 +382,7 @@ class SongRow extends StatelessWidget {
           : () => showSongMenu(context,
               song: song, onOpenAlbum: onOpenAlbum),
       child: ListTile(
-      hoverColor:
-          Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
+      hoverColor: Colors.white.withValues(alpha: 0.3),
       selected: isCurrent,
       leading: api == null
           ? null
@@ -680,7 +679,7 @@ class _HoverRowBgState extends State<_HoverRowBg> {
       child: Container(
         decoration: BoxDecoration(
           color: _hover
-              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.35)
+              ? Colors.white.withValues(alpha: 0.3)
               : widget.base,
           border: widget.bottomBorder == null
               ? null
@@ -1695,6 +1694,7 @@ class CollectionBanner extends StatelessWidget {
     required this.stats,
     this.coverUrl,
     this.onPlayAll,
+    this.onShuffleAll,
     this.onDownloadAll,
   });
 
@@ -1702,6 +1702,7 @@ class CollectionBanner extends StatelessWidget {
   final String stats;
   final String? coverUrl;
   final VoidCallback? onPlayAll;
+  final VoidCallback? onShuffleAll;
   final VoidCallback? onDownloadAll;
 
   @override
@@ -1776,25 +1777,28 @@ class CollectionBanner extends StatelessWidget {
                       const SizedBox(height: 12),
                       Row(
                         children: [
-                          FilledButton.icon(
-                            style: FilledButton.styleFrom().copyWith(
-                              mouseCursor: const WidgetStatePropertyAll(
-                                  SystemMouseCursors.click),
-                            ),
+                          IconButton.filled(
+                            mouseCursor: SystemMouseCursors.click,
+                            tooltip: 'Play all',
                             onPressed: onPlayAll,
                             icon: const Icon(Symbols.play_arrow),
-                            label: const Text('Play all'),
                           ),
+                          if (onShuffleAll != null) ...[
+                            const SizedBox(width: 8),
+                            IconButton(
+                              mouseCursor: SystemMouseCursors.click,
+                              tooltip: 'Shuffle all',
+                              onPressed: onShuffleAll,
+                              icon: const Icon(Symbols.shuffle),
+                            ),
+                          ],
                           if (onDownloadAll != null) ...[
                             const SizedBox(width: 8),
-                            OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom().copyWith(
-                                mouseCursor: const WidgetStatePropertyAll(
-                                    SystemMouseCursors.click),
-                              ),
+                            IconButton(
+                              mouseCursor: SystemMouseCursors.click,
+                              tooltip: 'Download all',
                               onPressed: onDownloadAll,
                               icon: const Icon(Symbols.download),
-                              label: const Text('Download'),
                             ),
                           ],
                         ],
@@ -1822,6 +1826,7 @@ class SongCollectionView extends StatelessWidget {
     required this.onPlay,
     this.coverUrl,
     this.onPlayAll,
+    this.onShuffleAll,
     this.onDownloadAll,
     this.showNumbers = false,
     this.pagination,
@@ -1836,6 +1841,7 @@ class SongCollectionView extends StatelessWidget {
   final void Function(List<Map<String, dynamic>> visible, int start) onPlay;
   final String? coverUrl;
   final VoidCallback? onPlayAll;
+  final VoidCallback? onShuffleAll;
   final VoidCallback? onDownloadAll;
   final bool showNumbers;
   final String? pagination;
@@ -1852,6 +1858,13 @@ class SongCollectionView extends StatelessWidget {
           stats: stats,
           coverUrl: coverUrl,
           onPlayAll: onPlayAll,
+          onShuffleAll: onShuffleAll ??
+              (songs.isEmpty
+                  ? null
+                  : () {
+                      final order = [...songs]..shuffle();
+                      onPlay(order, 0);
+                    }),
           onDownloadAll: onDownloadAll,
         ),
         if (middle != null) middle!,

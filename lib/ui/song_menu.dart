@@ -56,9 +56,18 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
     context.watch<PlayerController>();
     return Dialog(
       child: SizedBox(
-        width: 280,
+        width: 620,
         height: 440,
-        child: _sel < 0 ? _optionList() : _drillView(),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: 250, child: _optionList()),
+            if (_sel >= 0) ...[
+              const VerticalDivider(width: 1),
+              Expanded(child: _submenu(context, _opts()[_sel].label)),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -72,14 +81,14 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
         final o = opts[i];
         return MouseRegion(
           onHover: (e) {
-            if (!_navArmed || !o.sub || _sel != -1) return;
+            if (!_navArmed || !o.sub) return;
             if (_navRow != i) {
               _navRow = i;
               _navPos = e.position;
               _navMoves = 0;
               _navTimer?.cancel();
               _navTimer = Timer(const Duration(milliseconds: 200), () {
-                if (mounted && _navArmed && _navMoves >= 1 && _sel == -1) {
+                if (mounted && _navArmed && _navMoves >= 1) {
                   setState(() => _sel = _navRow);
                 }
               });
@@ -98,6 +107,7 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
           child: ListTile(
           mouseCursor: SystemMouseCursors.click,
           dense: true,
+          selected: _sel == i,
           leading: Icon(o.icon,
               size: 20,
               fill: o.label == 'Favorite' || o.label == 'Unfavorite'
@@ -112,7 +122,7 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
               : null,
           onTap: () {
             if (o.sub) {
-              setState(() => _sel = i);
+              setState(() => _sel = _sel == i ? -1 : i);
             } else {
               _run(opts[i].label);
             }
@@ -120,22 +130,6 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
         ),
         );
       },
-    );
-  }
-
-  Widget _drillView() {
-    final opts = _opts();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        TextButton.icon(
-          onPressed: () => setState(() => _sel = -1),
-          icon: const Icon(Symbols.arrow_back, size: 18),
-          label: Text(opts[_sel].label),
-        ),
-        const Divider(height: 1),
-        Expanded(child: _submenu(context, opts[_sel].label)),
-      ],
     );
   }
 
