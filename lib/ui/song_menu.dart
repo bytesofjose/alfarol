@@ -2,7 +2,6 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'dart:async';
 import '../player/player_controller.dart';
 import '../offline.dart';
 import 'widgets.dart';
@@ -29,25 +28,6 @@ class _SongMenuDialog extends StatefulWidget {
 
 class _SongMenuDialogState extends State<_SongMenuDialog> {
   int _sel = -1;
-  Timer? _navTimer;
-  int _navRow = -1;
-  Offset? _navPos;
-  int _navMoves = 0;
-  bool _navArmed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    Future.delayed(const Duration(milliseconds: 400), () {
-      if (mounted) setState(() => _navArmed = true);
-    });
-  }
-
-  @override
-  void dispose() {
-    _navTimer?.cancel();
-    super.dispose();
-  }
 
   Map<String, dynamic> get song => widget.song;
 
@@ -79,32 +59,7 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
       itemCount: opts.length,
       itemBuilder: (_, i) {
         final o = opts[i];
-        return MouseRegion(
-          onHover: (e) {
-            if (!_navArmed || !o.sub) return;
-            if (_navRow != i) {
-              _navRow = i;
-              _navPos = e.position;
-              _navMoves = 0;
-              _navTimer?.cancel();
-              _navTimer = Timer(const Duration(milliseconds: 200), () {
-                if (mounted && _navArmed && _navMoves >= 1) {
-                  setState(() => _sel = _navRow);
-                }
-              });
-            } else if (e.position != _navPos) {
-              _navPos = e.position;
-              _navMoves++;
-            }
-          },
-          onExit: (_) {
-            _navTimer?.cancel();
-            if (_navRow == i) {
-              _navRow = -1;
-              _navMoves = 0;
-            }
-          },
-          child: ListTile(
+        return ListTile(
           mouseCursor: SystemMouseCursors.click,
           dense: true,
           selected: _sel == i,
@@ -127,7 +82,6 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
               _run(opts[i].label);
             }
           },
-        ),
         );
       },
     );

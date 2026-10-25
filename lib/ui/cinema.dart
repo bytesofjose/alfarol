@@ -339,18 +339,29 @@ class _CinemaLyricsState extends State<_CinemaLyrics> {
   String? _songId;
   Future<LyricsData>? _lyrFuture;
   Timer? _poll;
+  bool _pollBusy = false;
   Duration? _livePos;
+  DateTime? _liveAt;
 
   @override
   void initState() {
     super.initState();
     _poll = Timer.periodic(const Duration(milliseconds: 250), (_) async {
-      if (!mounted) return;
+      if (!mounted || _pollBusy) return;
+      _pollBusy = true;
       try {
         final p = await context.read<PlayerController>().freshPosition();
         if (!mounted) return;
-        if (_livePos != p) setState(() => _livePos = p);
-      } catch (_) {}
+        if (_livePos != p) {
+          setState(() {
+            _livePos = p;
+            _liveAt = DateTime.now();
+          });
+        }
+      } catch (_) {
+      } finally {
+        _pollBusy = false;
+      }
     });
   }
 
@@ -412,6 +423,7 @@ class _CinemaLyricsState extends State<_CinemaLyrics> {
       _line = -1;
       _follow = true;
       _livePos = null;
+      _liveAt = null;
       _lyrFuture = fetchLyrics(api, track);
     }
     return FutureBuilder<LyricsData>(
@@ -461,7 +473,12 @@ class _CinemaLyricsState extends State<_CinemaLyrics> {
           builder: (context, posSnap) => StreamBuilder<Duration?>(
             stream: player.durationStream,
             builder: (context, durSnap) {
-              final pos = _livePos ?? posSnap.data ?? Duration.zero;
+              final liveOk = _livePos != null &&
+                  _liveAt != null &&
+                  DateTime.now().difference(_liveAt!) <
+                      const Duration(seconds: 1);
+              final pos =
+                  (liveOk ? _livePos : null) ?? posSnap.data ?? Duration.zero;
               final dur = durSnap.data ?? Duration.zero;
               final line = _currentLine(data, pos, dur);
               _maybeJump(line, lines.length);
