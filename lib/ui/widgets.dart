@@ -526,8 +526,11 @@ class _OrbPlayButtonState extends State<OrbPlayButton> {
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
+          child: GestureDetector(
+          onTap: () {
+            widget.onTap();
+            FocusManager.instance.primaryFocus?.unfocus();
+          },
           child: AnimatedScale(
             scale: _hover ? 1.1 : 1.0,
             duration: const Duration(milliseconds: 140),

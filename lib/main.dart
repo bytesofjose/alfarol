@@ -22,7 +22,7 @@ import 'ui/collections.dart';
 import 'ui/player_bar.dart';
 import 'widgets/husky_mascot.dart';
 
-const alfarolBuildTag = 'build-20261024O';
+const alfarolBuildTag = 'build-20261024P';
 
 class _SearchIntent extends Intent {
   const _SearchIntent();
@@ -32,6 +32,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   print('alfarol $alfarolBuildTag starting'); // ignore: avoid_print
   await windowManager.ensureInitialized();
+  await windowManager.setTitle('Alfarol $alfarolBuildTag');
   await windowManager.waitUntilReadyToShow(
     const WindowOptions(
       size: Size(1280, 800),

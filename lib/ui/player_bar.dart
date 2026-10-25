@@ -344,6 +344,15 @@ class _MarqueeTitleState extends State<_MarqueeTitle> {
     super.dispose();
   }
 
+  @override
+  void didUpdateWidget(covariant _MarqueeTitle old) {
+    super.didUpdateWidget(old);
+    if (old.text != widget.text) {
+      _running = false;
+      if (_ctrl.hasClients) _ctrl.jumpTo(0);
+    }
+  }
+
   void _loop(double max) async {
     if (_running) return;
     _running = true;
