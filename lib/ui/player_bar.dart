@@ -101,7 +101,8 @@ class PlayerBar extends StatelessWidget {
                                     : Builder(builder: (context) {
                                         final title =
                                             '${song?['title'] ?? ''}';
-                                        return _MarqueeTitle(text: title);
+                                        return _MarqueeTitle(
+                                            text: title, always: true);
                                       }),
                                     ),
                               if (song != null && store.badgePlaybar) ...[
@@ -315,9 +316,10 @@ class PlayerBar extends StatelessWidget {
 }
 
 class _MarqueeTitle extends StatefulWidget {
-  const _MarqueeTitle({required this.text});
+  const _MarqueeTitle({required this.text, this.always = false});
 
   final String text;
+  final bool always;
 
   @override
   State<_MarqueeTitle> createState() => _MarqueeTitleState();
@@ -369,7 +371,7 @@ class _MarqueeTitleState extends State<_MarqueeTitle> {
           textDirection: TextDirection.ltr,
           maxLines: 1)
         ..layout();
-      if (tp.width <= cons.maxWidth) {
+      if (!widget.always && tp.width <= cons.maxWidth) {
         return Text(widget.text,
             maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
       }
