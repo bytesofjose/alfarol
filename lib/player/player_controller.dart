@@ -113,6 +113,17 @@ class PlayerController extends ChangeNotifier {
       ? _webPosition
       : _player.state.position;
 
+  Future<Duration> freshPosition() async {
+    if (engine == 'web') {
+      try {
+        return await _web.getCurrentPosition() ?? _webPosition;
+      } catch (_) {
+        return _webPosition;
+      }
+    }
+    return _player.state.position;
+  }
+
   Duration get durationNow => engine == 'web'
       ? _webDuration
       : _player.state.duration;
