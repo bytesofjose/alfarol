@@ -1,6 +1,7 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'dart:async';
 import 'dart:math' show sin;
 import 'dart:ui';
 import 'package:palette_generator/palette_generator.dart';
@@ -310,7 +311,7 @@ class _CinemaQueue extends StatelessWidget {
           dense: true,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          hoverColor: scheme.primary.withValues(alpha: 0.12),
+          hoverColor: scheme.primary.withValues(alpha: 0.28),
           selectedTileColor: scheme.primary.withValues(alpha: 0.2),
           selected: i == player.queueIndex,
           title: Text('${s['title'] ?? '?'}',
@@ -337,9 +338,25 @@ class _CinemaLyricsState extends State<_CinemaLyrics> {
   int _line = -1;
   String? _songId;
   Future<LyricsData>? _lyrFuture;
+  Timer? _poll;
+  Duration? _livePos;
+
+  @override
+  void initState() {
+    super.initState();
+    _poll = Timer.periodic(const Duration(milliseconds: 250), (_) async {
+      if (!mounted) return;
+      try {
+        final p = await context.read<PlayerController>().freshPosition();
+        if (!mounted) return;
+        if (_livePos != p) setState(() => _livePos = p);
+      } catch (_) {}
+    });
+  }
 
   @override
   void dispose() {
+    _poll?.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -394,6 +411,7 @@ class _CinemaLyricsState extends State<_CinemaLyrics> {
       _songId = id;
       _line = -1;
       _follow = true;
+      _livePos = null;
       _lyrFuture = fetchLyrics(api, track);
     }
     return FutureBuilder<LyricsData>(
@@ -443,7 +461,7 @@ class _CinemaLyricsState extends State<_CinemaLyrics> {
           builder: (context, posSnap) => StreamBuilder<Duration?>(
             stream: player.durationStream,
             builder: (context, durSnap) {
-              final pos = posSnap.data ?? Duration.zero;
+              final pos = _livePos ?? posSnap.data ?? Duration.zero;
               final dur = durSnap.data ?? Duration.zero;
               final line = _currentLine(data, pos, dur);
               _maybeJump(line, lines.length);

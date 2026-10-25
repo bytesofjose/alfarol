@@ -22,7 +22,7 @@ import 'ui/collections.dart';
 import 'ui/player_bar.dart';
 import 'widgets/husky_mascot.dart';
 
-const alfarolBuildTag = 'build-20261024P';
+const alfarolBuildTag = 'build-20261024Q';
 
 class _SearchIntent extends Intent {
   const _SearchIntent();
@@ -341,6 +341,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   Section section = Section.home;
   final searchCtl = TextEditingController();
+  final _hotkeyFocus = FocusNode();
   bool playlistsOpen = true;
   bool _forceExpanded = false;
   bool _forceCollapsed = false;
@@ -404,6 +405,13 @@ class _ShellState extends State<Shell> {
       section = Section.home;
     });
     _reloadPlaylists();
+  }
+
+  @override
+  void dispose() {
+    _hotkeyFocus.dispose();
+    searchCtl.dispose();
+    super.dispose();
   }
 
   @override
@@ -596,7 +604,10 @@ class _ShellState extends State<Shell> {
             },
           ),
         },
-        child: Scaffold(
+        child: Focus(
+          focusNode: _hotkeyFocus,
+          autofocus: true,
+          child: Scaffold(
       backgroundColor: store.glass ? Colors.transparent : null,
       body: Container(
         decoration: glassDecor,
@@ -709,6 +720,7 @@ class _ShellState extends State<Shell> {
           ],
         )
       ),
+    )
     )
     )
     );
@@ -1760,7 +1772,7 @@ class SettingsPane extends StatelessWidget {
                 const _PlaybackSettings(),
                 const _AppearanceSettings(),
                 const _AccountSettings(),
-                _ShortcutsSettings(onSearch: onSearch),
+                _ShortcutsSettings(),
                 const _AboutSettings(),
               ],
             ),
@@ -1772,22 +1784,18 @@ class SettingsPane extends StatelessWidget {
 }
 
 class _ShortcutsSettings extends StatelessWidget {
-  const _ShortcutsSettings({required this.onSearch});
-
-  final void Function(String q)? onSearch;
+  const _ShortcutsSettings();
 
   @override
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.all(16),
-      children: [
+      children: const [
         ListTile(
-          mouseCursor: SystemMouseCursors.click,
-          leading: const Icon(Symbols.search),
-          title: const Text('Global search'),
-          subtitle: const Text('Tap to open'),
-          trailing: const Text('Ctrl+F'),
-          onTap: onSearch == null ? null : () => onSearch!(''),
+          leading: Icon(Symbols.search),
+          title: Text('Global search'),
+          subtitle: Text('Press Ctrl+F anywhere in the app'),
+          trailing: Text('Ctrl+F'),
         ),
       ],
     );

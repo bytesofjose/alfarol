@@ -2,7 +2,6 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'dart:async';
 import '../player/player_controller.dart';
 import '../offline.dart';
 import 'widgets.dart';
@@ -29,47 +28,74 @@ class _SongMenuDialog extends StatefulWidget {
 
 class _SongMenuDialogState extends State<_SongMenuDialog> {
   int _sel = -1;
-  bool _armed = false;
-  Timer? _closeTimer;
-  Timer? _hoverTimer;
-  int _hoverRow = -1;
-  Offset? _hoverPos;
-  int _hoverMoves = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    Future.delayed(const Duration(milliseconds: 400), () {
-      if (mounted) setState(() => _armed = true);
-    });
-  }
-
-  @override
-  void dispose() {
-    _closeTimer?.cancel();
-    _hoverTimer?.cancel();
-    super.dispose();
-  }
-
-  void _cancelClose() {
-    _closeTimer?.cancel();
-    _closeTimer = null;
-  }
-
-  void _scheduleClose() {
-    _closeTimer?.cancel();
-    _closeTimer = Timer(const Duration(milliseconds: 250), () {
-      if (mounted) setState(() => _sel = -1);
-    });
-  }
 
   Map<String, dynamic> get song => widget.song;
 
   @override
   Widget build(BuildContext context) {
     context.watch<PlayerController>();
+    return Dialog(
+      child: SizedBox(
+        width: 280,
+        height: 440,
+        child: _sel < 0 ? _optionList() : _drillView(),
+      ),
+    );
+  }
+
+  Widget _optionList() {
+    final opts = _opts();
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      itemCount: opts.length,
+      itemBuilder: (_, i) {
+        final o = opts[i];
+        return ListTile(
+          mouseCursor: SystemMouseCursors.click,
+          dense: true,
+          leading: Icon(o.icon,
+              size: 20,
+              fill: o.label == 'Favorite' || o.label == 'Unfavorite'
+                  ? 1.0
+                  : 0.0,
+              color: o.label == 'Favorite' || o.label == 'Unfavorite'
+                  ? Colors.pinkAccent
+                  : null),
+          title: Text(o.label),
+          trailing: o.sub
+              ? const Icon(Symbols.chevron_right, size: 18)
+              : null,
+          onTap: () {
+            if (o.sub) {
+              setState(() => _sel = i);
+            } else {
+              _run(opts[i].label);
+            }
+          },
+        );
+      },
+    );
+  }
+
+  Widget _drillView() {
+    final opts = _opts();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextButton.icon(
+          onPressed: () => setState(() => _sel = -1),
+          icon: const Icon(Symbols.arrow_back, size: 18),
+          label: Text(opts[_sel].label),
+        ),
+        const Divider(height: 1),
+        Expanded(child: _submenu(context, opts[_sel].label)),
+      ],
+    );
+  }
+
+  List<_Opt> _opts() {
     final starred = song['starred'] != null;
-    final opts = [
+    return [
       _Opt(Symbols.play_arrow, 'Play', true),
       _Opt(Symbols.radio, 'Album radio', false),
       _Opt(Symbols.playlist_add, 'Add to Playlist', true),
@@ -82,102 +108,6 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
       _Opt(Symbols.edit, 'Edit Metadata', false),
       _Opt(Symbols.info, 'Get info', false),
     ];
-    return Dialog(
-      child: SizedBox(
-        width: 620,
-        height: 440,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 250,
-              child: ListView.builder(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                itemCount: opts.length,
-                itemBuilder: (_, i) {
-                  final o = opts[i];
-                  return MouseRegion(
-                    onHover: (e) {
-                      if (!_armed) return;
-                      _cancelClose();
-                      if (!o.sub) {
-                        _hoverTimer?.cancel();
-                        _hoverRow = -1;
-                        _hoverMoves = 0;
-                        return;
-                      }
-                      if (_hoverRow != i) {
-                        _hoverRow = i;
-                        _hoverPos = e.position;
-                        _hoverMoves = 0;
-                        _hoverTimer?.cancel();
-                        _hoverTimer = Timer(
-                            const Duration(milliseconds: 150), () {
-                          if (mounted &&
-                              _armed &&
-                              _hoverRow == i &&
-                              _hoverMoves >= 2 &&
-                              _sel != i) {
-                            setState(() => _sel = i);
-                          }
-                        });
-                      } else if (e.position != _hoverPos) {
-                        _hoverPos = e.position;
-                        _hoverMoves++;
-                      }
-                    },
-                    onExit: (_) {
-                      _hoverTimer?.cancel();
-                      if (_hoverRow == i) {
-                        _hoverRow = -1;
-                        _hoverMoves = 0;
-                      }
-                      if (o.sub) _scheduleClose();
-                    },
-                    child: ListTile(
-                    mouseCursor: SystemMouseCursors.click,
-                    dense: true,
-                    selected: _sel == i,
-                    leading: Icon(o.icon,
-                        size: 20,
-                        fill: o.label == 'Favorite' ||
-                                o.label == 'Unfavorite'
-                            ? 1.0
-                            : 0.0,
-                        color: o.label == 'Favorite' ||
-                                o.label == 'Unfavorite'
-                            ? Colors.pinkAccent
-                            : null),
-                    title: Text(o.label),
-                    trailing: o.sub
-                        ? const Icon(Symbols.chevron_right, size: 18)
-                        : null,
-                    onTap: () {
-                      if (o.sub) {
-                        setState(() => _sel = i);
-                      } else {
-                        _run(opts[i].label);
-                      }
-                    },
-                    ),
-                  );
-                },
-              ),
-            ),
-            if (_sel >= 0) ...[
-              const VerticalDivider(width: 1),
-              Expanded(
-                child: MouseRegion(
-                  onEnter: (_) => _cancelClose(),
-                  onExit: (_) => setState(() => _sel = -1),
-                  child: _submenu(context, opts[_sel].label),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
   }
 
   Widget _submenu(BuildContext context, String label) {

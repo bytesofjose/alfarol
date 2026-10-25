@@ -101,19 +101,9 @@ class PlayerBar extends StatelessWidget {
                                     : Builder(builder: (context) {
                                         final title =
                                             '${song?['title'] ?? ''}';
-                                        if (title.characters.length > 25) {
-                                          return _MarqueeTitle(
-                                              text: title, always: true);
-                                        }
-                                        return Text(title,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                                fontSize: 15,
-                                                fontWeight:
-                                                    FontWeight.w600));
+                                        return _MarqueeTitle(text: title);
                                       }),
-                              ),
+                                    ),
                               if (song != null && store.badgePlaybar) ...[
                                 FormatBadge(song: song, animated: true),
                               ],
@@ -325,10 +315,9 @@ class PlayerBar extends StatelessWidget {
 }
 
 class _MarqueeTitle extends StatefulWidget {
-  const _MarqueeTitle({required this.text, this.always = false});
+  const _MarqueeTitle({required this.text});
 
   final String text;
-  final bool always;
 
   @override
   State<_MarqueeTitle> createState() => _MarqueeTitleState();
@@ -357,15 +346,15 @@ class _MarqueeTitleState extends State<_MarqueeTitle> {
     if (_running) return;
     _running = true;
     while (mounted) {
-      await Future.delayed(const Duration(milliseconds: 1200));
+      await Future.delayed(const Duration(milliseconds: 700));
       if (!mounted || !_ctrl.hasClients) return;
-      final span = (widget.text.characters.length * 150)
-          .clamp(2500, 12000)
+      final span = (widget.text.characters.length * 80)
+          .clamp(1200, 5000)
           .toInt();
       await _ctrl.animateTo(max,
           duration: Duration(milliseconds: span), curve: Curves.linear);
       if (!mounted || !_ctrl.hasClients) return;
-      await Future.delayed(const Duration(milliseconds: 1200));
+      await Future.delayed(const Duration(milliseconds: 700));
       if (!mounted || !_ctrl.hasClients) return;
       _ctrl.jumpTo(0);
     }
@@ -380,7 +369,7 @@ class _MarqueeTitleState extends State<_MarqueeTitle> {
           textDirection: TextDirection.ltr,
           maxLines: 1)
         ..layout();
-      if (!widget.always && tp.width <= cons.maxWidth) {
+      if (tp.width <= cons.maxWidth) {
         return Text(widget.text,
             maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
       }
