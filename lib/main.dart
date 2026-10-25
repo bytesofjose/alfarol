@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:path_provider/path_provider.dart';
 import 'api/subsonic_api.dart';
 import 'mpris.dart';
 import 'player/player_controller.dart';
@@ -22,10 +23,133 @@ import 'ui/collections.dart';
 import 'ui/player_bar.dart';
 import 'widgets/husky_mascot.dart';
 
-const alfarolBuildTag = 'build-20261024Q';
+const alfarolBuildTag = 'build-20261024R';
 
 class _SearchIntent extends Intent {
   const _SearchIntent();
+}
+
+class _TogglePlayIntent extends Intent {
+  const _TogglePlayIntent();
+}
+
+class _NextIntent extends Intent {
+  const _NextIntent();
+}
+
+class _PrevIntent extends Intent {
+  const _PrevIntent();
+}
+
+const _hotkeyActionLabels = {
+  'search': 'Global search',
+  'playpause': 'Play / Pause',
+  'next': 'Next track',
+  'prev': 'Previous track',
+};
+
+final _rootNav = GlobalKey<NavigatorState>();
+
+String hotkeyComboText(Map<String, dynamic> h) {
+  final parts = <String>[];
+  if (h['control'] == true) parts.add('Ctrl');
+  if (h['alt'] == true) parts.add('Alt');
+  if (h['shift'] == true) parts.add('Shift');
+  if (h['meta'] == true) parts.add('Meta');
+  parts.add('${h['label'] ?? '?'}');
+  return parts.join('+');
+}
+
+SingleActivator? activatorFor(Map<String, dynamic> h) {
+  final keyId = h['keyId'];
+  if (keyId is! int) return null;
+  return SingleActivator(
+    LogicalKeyboardKey(keyId),
+    control: h['control'] == true,
+    alt: h['alt'] == true,
+    shift: h['shift'] == true,
+    meta: h['meta'] == true,
+  );
+}
+
+Intent intentForAction(String action) => switch (action) {
+      'playpause' => const _TogglePlayIntent(),
+      'next' => const _NextIntent(),
+      'prev' => const _PrevIntent(),
+      _ => const _SearchIntent(),
+    };
+
+void openRootSearch() {
+  final nav = _rootNav.currentState;
+  if (nav == null) return;
+  showDialog(
+    context: nav.context,
+    builder: (ctx) => const Dialog(
+      child: SizedBox(
+        width: 680,
+        height: 560,
+        child: SearchPage(),
+      ),
+    ),
+  );
+}
+
+class _RootHotkeys extends StatelessWidget {
+  const _RootHotkeys({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<SettingsStore>();
+    final bindings = <ShortcutActivator, Intent>{};
+    for (final h in store.hotkeys) {
+      final a = activatorFor(h);
+      if (a == null || bindings.containsKey(a)) continue;
+      bindings[a] = intentForAction('${h['action'] ?? 'search'}');
+    }
+    return Shortcuts(
+      shortcuts: bindings,
+      child: Actions(
+        actions: {
+          _SearchIntent: CallbackAction<_SearchIntent>(
+            onInvoke: (_) {
+              openRootSearch();
+              return null;
+            },
+          ),
+          _TogglePlayIntent: CallbackAction<_TogglePlayIntent>(
+            onInvoke: (_) {
+              context.read<PlayerController>().toggle();
+              return null;
+            },
+          ),
+          _NextIntent: CallbackAction<_NextIntent>(
+            onInvoke: (_) {
+              context.read<PlayerController>().next();
+              return null;
+            },
+          ),
+          _PrevIntent: CallbackAction<_PrevIntent>(
+            onInvoke: (_) {
+              context.read<PlayerController>().prev();
+              return null;
+            },
+          ),
+        },
+        child: Focus(autofocus: true, child: child),
+      ),
+    );
+  }
+}
+
+Future<void> logCrash(String text) async {
+  try {
+    final dir = await getApplicationSupportDirectory();
+    final f = File('${dir.path}/alfarol-crash.log');
+    await f.writeAsString('${DateTime.now().toIso8601String()} $text\n',
+        mode: FileMode.append);
+  } catch (_) {}
 }
 
 void main() async {
@@ -58,10 +182,13 @@ void main() async {
   FlutterError.onError = (details) {
     // ignore: avoid_print
     print('FLUTTER-ERROR: ${details.exceptionAsString()}\n${details.stack}');
+    logCrash(
+        'FLUTTER-ERROR: ${details.exceptionAsString()}\n${details.stack}');
   };
   PlatformDispatcher.instance.onError = (error, stack) {
     // ignore: avoid_print
     print('ASYNC-ERROR: $error\n$stack');
+    logCrash('ASYNC-ERROR: $error\n$stack');
     return true;
   };
   final settings = SettingsStore();
@@ -122,12 +249,15 @@ class AlfarolApp extends StatelessWidget {
       ThemeMode.dark => ThemeMode.dark,
       _ => store.appTheme.dark ? ThemeMode.dark : ThemeMode.light,
     };
-    return MaterialApp(
-      title: 'Alfarol',
-      theme: light,
-      darkTheme: dark,
-      themeMode: mode,
-      home: const ConnectPage(),
+    return _RootHotkeys(
+      child: MaterialApp(
+        title: 'Alfarol',
+        theme: light,
+        darkTheme: dark,
+        themeMode: mode,
+        navigatorKey: _rootNav,
+        home: const ConnectPage(),
+      ),
     );
   }
 }
@@ -341,7 +471,6 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   Section section = Section.home;
   final searchCtl = TextEditingController();
-  final _hotkeyFocus = FocusNode();
   bool playlistsOpen = true;
   bool _forceExpanded = false;
   bool _forceCollapsed = false;
@@ -409,7 +538,6 @@ class _ShellState extends State<Shell> {
 
   @override
   void dispose() {
-    _hotkeyFocus.dispose();
     searchCtl.dispose();
     super.dispose();
   }
@@ -590,24 +718,7 @@ class _ShellState extends State<Shell> {
             ),
           )
         : null;
-    return Shortcuts(
-      shortcuts: const {
-        SingleActivator(LogicalKeyboardKey.keyF, control: true):
-            _SearchIntent(),
-      },
-      child: Actions(
-        actions: {
-          _SearchIntent: CallbackAction<_SearchIntent>(
-            onInvoke: (_) {
-              _openSearch(searchCtl.text.trim());
-              return null;
-            },
-          ),
-        },
-        child: Focus(
-          focusNode: _hotkeyFocus,
-          autofocus: true,
-          child: Scaffold(
+    return Scaffold(
       backgroundColor: store.glass ? Colors.transparent : null,
       body: Container(
         decoration: glassDecor,
@@ -720,9 +831,6 @@ class _ShellState extends State<Shell> {
           ],
         )
       ),
-    )
-    )
-    )
     );
   }
 
@@ -1788,14 +1896,172 @@ class _ShortcutsSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final store = context.watch<SettingsStore>();
     return ListView(
       padding: const EdgeInsets.all(16),
-      children: const [
-        ListTile(
-          leading: Icon(Symbols.search),
-          title: Text('Global search'),
-          subtitle: Text('Press Ctrl+F anywhere in the app'),
-          trailing: Text('Ctrl+F'),
+      children: [
+        for (final h in store.hotkeys)
+          ListTile(
+            leading: const Icon(Symbols.keyboard),
+            title: Text(_hotkeyActionLabels['${h['action']}'] ??
+                '${h['action']}'),
+            subtitle:
+                Text(h['builtin'] == true ? 'Built-in' : 'Custom'),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(hotkeyComboText(h)),
+                if (h['builtin'] != true)
+                  IconButton(
+                    mouseCursor: SystemMouseCursors.click,
+                    tooltip: 'Remove',
+                    icon: const Icon(Symbols.delete, size: 20),
+                    onPressed: () => store.removeHotkey('${h['id']}'),
+                  ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.tonalIcon(
+            onPressed: () => showDialog(
+              context: context,
+              builder: (ctx) => const _AddShortcutDialog(),
+            ),
+            icon: const Icon(Symbols.add, size: 20),
+            label: const Text('Add shortcut'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AddShortcutDialog extends StatefulWidget {
+  const _AddShortcutDialog();
+
+  @override
+  State<_AddShortcutDialog> createState() => _AddShortcutDialogState();
+}
+
+class _AddShortcutDialogState extends State<_AddShortcutDialog> {
+  String _action = 'search';
+  int? _keyId;
+  String? _label;
+  bool _ctrl = false;
+  bool _alt = false;
+  bool _shift = false;
+  bool _meta = false;
+
+  String get _combo {
+    final parts = <String>[];
+    if (_ctrl) parts.add('Ctrl');
+    if (_alt) parts.add('Alt');
+    if (_shift) parts.add('Shift');
+    if (_meta) parts.add('Meta');
+    parts.add(_label ?? '?');
+    return parts.join('+');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Add shortcut'),
+      content: SizedBox(
+        width: 360,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DropdownButtonFormField<String>(
+              initialValue: _action,
+              decoration: const InputDecoration(labelText: 'Action'),
+              items: [
+                for (final a in SettingsStore.hotkeyActions)
+                  DropdownMenuItem(
+                    value: a,
+                    child: Text(_hotkeyActionLabels[a] ?? a),
+                  ),
+              ],
+              onChanged: (v) =>
+                  setState(() => _action = v ?? _action),
+            ),
+            const SizedBox(height: 12),
+            Focus(
+              autofocus: true,
+              onKeyEvent: (node, e) {
+                if (e is KeyDownEvent) {
+                  final hw = HardwareKeyboard.instance;
+                  final label = e.logicalKey.keyLabel.isEmpty
+                      ? '0x${e.logicalKey.keyId.toRadixString(16)}'
+                      : e.logicalKey.keyLabel;
+                  setState(() {
+                    _keyId = e.logicalKey.keyId;
+                    _label = label;
+                    _ctrl = hw.isControlPressed;
+                    _alt = hw.isAltPressed;
+                    _shift = hw.isShiftPressed;
+                    _meta = hw.isMetaPressed;
+                  });
+                  return KeyEventResult.handled;
+                }
+                return KeyEventResult.ignored;
+              },
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: 'Press keys',
+                  border: OutlineInputBorder(),
+                ),
+                child: Text(
+                  _keyId == null ? 'Click here and press keys' : _combo,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _keyId == null
+              ? null
+              : () async {
+                  final store = context.read<SettingsStore>();
+                  final candidate = activatorFor({
+                    'keyId': _keyId,
+                    'label': _label,
+                    'control': _ctrl,
+                    'alt': _alt,
+                    'shift': _shift,
+                    'meta': _meta,
+                  });
+                  final taken = store.hotkeys.any((h) =>
+                      activatorFor(h) == candidate);
+                  if (taken) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                          content:
+                              Text('$_combo is already in use')));
+                    return;
+                  }
+                  await store.addHotkey({
+                    'id':
+                        'custom-${DateTime.now().millisecondsSinceEpoch}',
+                    'action': _action,
+                    'keyId': _keyId,
+                    'label': _label,
+                    'control': _ctrl,
+                    'alt': _alt,
+                    'shift': _shift,
+                    'meta': _meta,
+                  });
+                  if (context.mounted) Navigator.pop(context);
+                },
+          child: const Text('Save'),
         ),
       ],
     );

@@ -658,6 +658,40 @@ class SongTable extends StatefulWidget {
   State<SongTable> createState() => _SongTableState();
 }
 
+class _HoverRowBg extends StatefulWidget {
+  const _HoverRowBg({required this.base, required this.bottomBorder, required this.child});
+
+  final Color? base;
+  final BorderSide? bottomBorder;
+  final Widget child;
+
+  @override
+  State<_HoverRowBg> createState() => _HoverRowBgState();
+}
+
+class _HoverRowBgState extends State<_HoverRowBg> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: Container(
+        decoration: BoxDecoration(
+          color: _hover
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.35)
+              : widget.base,
+          border: widget.bottomBorder == null
+              ? null
+              : Border(bottom: widget.bottomBorder!),
+        ),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
 class _SongTableState extends State<SongTable> {
   final filterCtl = TextEditingController();
   final _hCtrl = ScrollController();
@@ -1232,54 +1266,52 @@ class _SongTableState extends State<SongTable> {
               song: s, onOpenAlbum: widget.onOpenAlbum),
       child: InkWell(
       mouseCursor: SystemMouseCursors.click,
-      hoverColor:
-          Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
+      hoverColor: Colors.transparent,
       onTap: () => widget.onPlay(visible, visible.indexOf(s)),
-      child: Container(
-        decoration: BoxDecoration(
-          color: cfg.alternateRows && gi.isOdd
-              ? Theme.of(context)
-                  .colorScheme
-                  .surfaceContainerHighest
-                  .withValues(alpha: 0.35)
-              : (isCurrent
-                  ? Theme.of(context)
-                      .colorScheme
-                      .primaryContainer
-                      .withValues(alpha: 0.35)
-                  : null),
-          border: cfg.rowBorders
-              ? Border(
-                  bottom: BorderSide(
-                      color: Theme.of(context)
-                          .dividerColor
-                          .withValues(alpha: 0.4)))
-              : null,
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                controller: _hCtrl,
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (var i = 0; i < cols.length; i++) ...[
-                      _wrapCell(cfg, cols[i], content(cols[i]), widths: widths),
-                      if (i < cols.length - 1) const SizedBox(width: 8),
+      child: _HoverRowBg(
+        base: cfg.alternateRows && gi.isOdd
+            ? Theme.of(context)
+                .colorScheme
+                .surfaceContainerHighest
+                .withValues(alpha: 0.35)
+            : (isCurrent
+                ? Theme.of(context)
+                    .colorScheme
+                    .primaryContainer
+                    .withValues(alpha: 0.35)
+                : null),
+        bottomBorder: cfg.rowBorders
+            ? BorderSide(
+                color:
+                    Theme.of(context).dividerColor.withValues(alpha: 0.4))
+            : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  controller: _hCtrl,
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < cols.length; i++) ...[
+                        _wrapCell(cfg, cols[i], content(cols[i]),
+                            widths: widths),
+                        if (i < cols.length - 1) const SizedBox(width: 8),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
-            ),
-            if (hasMore)
-              SizedBox(
-                width: _widthFor(cfg, 'more'),
-                child: Center(child: content('more')),
-              ),
-          ],
+              if (hasMore)
+                SizedBox(
+                  width: _widthFor(cfg, 'more'),
+                  child: Center(child: content('more')),
+                ),
+            ],
+          ),
         ),
       ),
       ),

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AppThemeDef {
@@ -180,6 +181,27 @@ class SettingsStore extends ChangeNotifier {
   static const _kOffline = 'alfarol.offline';
   static const _kTable = 'alfarol.table';
   static const _kEngine = 'alfarol.playerEngine';
+  static const _kHotkeys = 'alfarol.hotkeys';
+
+  static const hotkeyActions = ['search', 'playpause', 'next', 'prev'];
+
+  static Map<String, dynamic> builtinSearchHotkey() => {
+        'id': 'builtin-search',
+        'action': 'search',
+        'keyId': LogicalKeyboardKey.keyF.keyId,
+        'label': 'F',
+        'control': true,
+        'alt': false,
+        'shift': false,
+        'meta': false,
+        'builtin': true,
+      };
+
+  static bool validHotkey(Map<String, dynamic> h) =>
+      h['id'] is String &&
+      hotkeyActions.contains(h['action']) &&
+      h['keyId'] is int &&
+      h['label'] is String;
 
   ThemeMode themeMode = ThemeMode.system;
   int maxBitrate = 0;
@@ -195,6 +217,7 @@ class SettingsStore extends ChangeNotifier {
   bool offlineMode = false;
   String playerEngine = 'web';
   TableConfig table = TableConfig();
+  List<Map<String, dynamic>> hotkeys = [];
 
   AppThemeDef get appTheme =>
       appThemes.firstWhere((t) => t.id == appThemeId, orElse: () => appThemes.first);
@@ -235,7 +258,42 @@ class SettingsStore extends ChangeNotifier {
         table.widths.putIfAbsent('added', () => 96);
       } catch (_) {}
     }
+    hotkeys = [builtinSearchHotkey()];
+    final hj = prefs.getString(_kHotkeys);
+    if (hj != null) {
+      try {
+        final list = (jsonDecode(hj) as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .where(validHotkey)
+            .toList();
+        if (list.isNotEmpty) hotkeys = list;
+        if (!hotkeys.any((h) => h['id'] == 'builtin-search')) {
+          hotkeys.insert(0, builtinSearchHotkey());
+        }
+      } catch (_) {}
+    }
     notifyListeners();
+  }
+
+  Future<void> _persistHotkeys() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kHotkeys, jsonEncode(hotkeys));
+  }
+
+  Future<void> addHotkey(Map<String, dynamic> h) async {
+    hotkeys = [...hotkeys, h];
+    notifyListeners();
+    await _persistHotkeys();
+  }
+
+  Future<void> removeHotkey(String id) async {
+    hotkeys = hotkeys.where((h) => h['id'] != id).toList();
+    if (!hotkeys.any((h) => h['id'] == 'builtin-search')) {
+      hotkeys.insert(0, builtinSearchHotkey());
+    }
+    notifyListeners();
+    await _persistHotkeys();
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
