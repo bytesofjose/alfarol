@@ -23,7 +23,7 @@ import 'ui/collections.dart';
 import 'ui/player_bar.dart';
 import 'widgets/husky_mascot.dart';
 
-const alfarolBuildTag = 'build-20261024R';
+const alfarolBuildTag = 'build-20261024S';
 
 class _SearchIntent extends Intent {
   const _SearchIntent();
