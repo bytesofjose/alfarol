@@ -107,13 +107,16 @@ class PlayerBar extends StatelessWidget {
                                     .textTheme
                                     .bodySmall
                                     ?.copyWith(fontSize: 13)),
-                            Text('${song?['album'] ?? ''}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(fontSize: 13)),
+                            _MarqueeTitle(
+                              text: '${song?['album'] ?? ''}',
+                              always: true,
+                              maxChars: 15,
+                              style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(fontSize: 13) ??
+                                  const TextStyle(fontSize: 13),
+                            ),
                           ],
                         ],
                       ),
@@ -121,7 +124,7 @@ class PlayerBar extends StatelessWidget {
                     if (song != null && store.badgePlaybar) ...[
                       const SizedBox(
                         height: 44,
-                        child: VerticalDivider(width: 16),
+                        child: VerticalDivider(width: 1, thickness: 1),
                       ),
                       FormatBadge(song: song, animated: true),
                     ],
@@ -196,7 +199,7 @@ class PlayerBar extends StatelessWidget {
                     )),
               ],
             ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -260,6 +263,12 @@ class PlayerBar extends StatelessWidget {
                           ),
                         IconButton(
                           mouseCursor: SystemMouseCursors.click,
+                          style: IconButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(28, 28),
+                            tapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                          ),
                           tooltip: player.muted ? 'Unmute' : 'Mute',
                           icon: Icon(
                               player.muted || player.volume <= 0
@@ -312,10 +321,17 @@ class PlayerBar extends StatelessWidget {
 }
 
 class _MarqueeTitle extends StatefulWidget {
-  const _MarqueeTitle({required this.text, this.always = false});
+  const _MarqueeTitle(
+      {required this.text,
+      this.always = false,
+      this.style =
+          const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      this.maxChars});
 
   final String text;
   final bool always;
+  final TextStyle style;
+  final int? maxChars;
 
   @override
   State<_MarqueeTitle> createState() => _MarqueeTitleState();
@@ -360,29 +376,43 @@ class _MarqueeTitleState extends State<_MarqueeTitle> {
 
   @override
   Widget build(BuildContext context) {
-    const style = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
+    final style = widget.style;
     return LayoutBuilder(builder: (context, cons) {
+      var maxW = cons.maxWidth;
+      final mc = widget.maxChars;
+      if (mc != null && mc > 0 && widget.text.isNotEmpty) {
+        final sample = widget.text.characters.take(mc).toString();
+        final cap = TextPainter(
+            text: TextSpan(text: sample, style: style),
+            textDirection: TextDirection.ltr,
+            maxLines: 1)
+          ..layout();
+        if (cap.width > 0 && cap.width < maxW) maxW = cap.width;
+      }
       final tp = TextPainter(
           text: TextSpan(text: widget.text, style: style),
           textDirection: TextDirection.ltr,
           maxLines: 1)
         ..layout();
-      if (!widget.always && tp.width <= cons.maxWidth) {
+      if (!widget.always && tp.width <= maxW) {
         return Text(widget.text,
             maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
       }
-      if (cons.maxWidth <= 0) {
+      if (maxW <= 0) {
         return Text(widget.text,
             maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _ctrl.hasClients) _loop(_ctrl.position.maxScrollExtent);
       });
-      return SingleChildScrollView(
-        controller: _ctrl,
-        scrollDirection: Axis.horizontal,
-        physics: const NeverScrollableScrollPhysics(),
-        child: Text(widget.text, maxLines: 1, style: style),
+      return SizedBox(
+        width: maxW,
+        child: SingleChildScrollView(
+          controller: _ctrl,
+          scrollDirection: Axis.horizontal,
+          physics: const NeverScrollableScrollPhysics(),
+          child: Text(widget.text, maxLines: 1, style: style),
+        ),
       );
     });
   }

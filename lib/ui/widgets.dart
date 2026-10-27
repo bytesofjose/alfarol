@@ -742,6 +742,16 @@ class _SongTableState extends State<SongTable> {
       'large' => 64.0,
       _ => 48.0,
     };
+    final vPad = switch (cfg.density) {
+      'compact' => 1.0,
+      'large' => 10.0,
+      _ => 4.0,
+    };
+    final titleSize = switch (cfg.density) {
+      'compact' => 13.0,
+      'large' => 16.0,
+      _ => 14.0,
+    };
     return Column(
       children: [
         Padding(
@@ -845,7 +855,7 @@ class _SongTableState extends State<SongTable> {
                         ),
                       Expanded(
                           child: _tableList(context, cfg, rows, visible,
-                              density, dataCols, hasMore, resolved)),
+                              density, vPad, titleSize, dataCols, hasMore, resolved)),
                     ],
                   );
                 }),
@@ -1112,6 +1122,8 @@ class _SongTableState extends State<SongTable> {
       List<Map<String, dynamic>> rows,
       List<Map<String, dynamic>> visible,
       double density,
+      double vPad,
+      double titleSize,
       List<String> dataCols,
       bool hasMore,
       Map<String, double> widths) {
@@ -1147,7 +1159,7 @@ class _SongTableState extends State<SongTable> {
             children: [
               if (groupHeader != null) groupHeader,
               _dataRow(
-                  context, cfg, s, gi, visible, density, cols, hasMore, widths),
+                  context, cfg, s, gi, visible, density, vPad, titleSize, cols, hasMore, widths),
             ],
           );
         },
@@ -1162,6 +1174,8 @@ class _SongTableState extends State<SongTable> {
       int gi,
       List<Map<String, dynamic>> visible,
       double density,
+      double vPad,
+      double titleSize,
       List<String> cols,
       bool hasMore,
       Map<String, double> widths) {
@@ -1198,7 +1212,9 @@ class _SongTableState extends State<SongTable> {
                 child: Text('${s['title'] ?? '?'}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                    style: TextStyle(
+                        fontSize: titleSize,
+                        fontWeight: FontWeight.w600)),
               ),
               FormatBadge(song: s),
             ],
@@ -1285,7 +1301,7 @@ class _SongTableState extends State<SongTable> {
                     Theme.of(context).dividerColor.withValues(alpha: 0.4))
             : null,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          padding: EdgeInsets.symmetric(horizontal: 16, vertical: vPad),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [

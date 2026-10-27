@@ -23,7 +23,7 @@ import 'ui/collections.dart';
 import 'ui/player_bar.dart';
 import 'widgets/husky_mascot.dart';
 
-const alfarolBuildTag = 'build-20261027U';
+const alfarolBuildTag = 'build-20261027V';
 
 class _SearchIntent extends Intent {
   const _SearchIntent();
@@ -39,6 +39,10 @@ class _NextIntent extends Intent {
 
 class _PrevIntent extends Intent {
   const _PrevIntent();
+}
+
+class _CloseIntent extends Intent {
+  const _CloseIntent();
 }
 
 const _hotkeyActionLabels = {
@@ -108,6 +112,9 @@ class _RootHotkeys extends StatelessWidget {
       if (a == null || bindings.containsKey(a)) continue;
       bindings[a] = intentForAction('${h['action'] ?? 'search'}');
     }
+    bindings.putIfAbsent(
+        const SingleActivator(LogicalKeyboardKey.escape),
+        () => const _CloseIntent());
     return Shortcuts(
       shortcuts: bindings,
       child: Actions(
@@ -133,6 +140,13 @@ class _RootHotkeys extends StatelessWidget {
           _PrevIntent: CallbackAction<_PrevIntent>(
             onInvoke: (_) {
               context.read<PlayerController>().prev();
+              return null;
+            },
+          ),
+          _CloseIntent: CallbackAction<_CloseIntent>(
+            onInvoke: (_) {
+              final nav = _rootNav.currentState;
+              if (nav != null && nav.canPop()) nav.pop();
               return null;
             },
           ),
