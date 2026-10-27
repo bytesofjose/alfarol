@@ -86,30 +86,19 @@ class PlayerBar extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Flexible(
-                                child: idle
-                                    ? const Text('Nothing playing — pick a song',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w600))
-                                    : Builder(builder: (context) {
-                                        final title =
-                                            '${song?['title'] ?? ''}';
-                                        return _MarqueeTitle(
-                                            text: title, always: true);
-                                      }),
-                                    ),
-                              if (song != null && store.badgePlaybar) ...[
-                                FormatBadge(song: song, animated: true),
-                              ],
-                            ],
-                          ),
+                          idle
+                              ? const Text('Nothing playing — pick a song',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600))
+                              : Builder(builder: (context) {
+                                  final title =
+                                      '${song?['title'] ?? ''}';
+                                  return _MarqueeTitle(
+                                      text: title, always: true);
+                                }),
                           if (!idle) ...[
                             Text('${song?['artist'] ?? ''}',
                                 maxLines: 1,
@@ -129,6 +118,13 @@ class PlayerBar extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (song != null && store.badgePlaybar) ...[
+                      const SizedBox(
+                        height: 44,
+                        child: VerticalDivider(width: 16),
+                      ),
+                      FormatBadge(song: song, animated: true),
+                    ],
                   ],
                 ),
               ),

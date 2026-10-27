@@ -30,6 +30,7 @@ class MprisService {
         flags: {DBusRequestNameFlag.doNotQueue},
       );
       if (reply != DBusRequestNameReply.primaryOwner) {
+        print('MPRIS: bus name already owned ($reply), shell will see the other instance'); // ignore: avoid_print
         await client.close();
         _client = null;
         return;
@@ -38,7 +39,9 @@ class MprisService {
       await client.registerObject(_object!);
       _player.addListener(_push);
       _push();
-    } catch (_) {
+      print('MPRIS: org.mpris.MediaPlayer2.alfarol registered'); // ignore: avoid_print
+    } catch (e) {
+      print('MPRIS: registration failed: $e'); // ignore: avoid_print
       _client = null;
     }
   }
@@ -402,6 +405,10 @@ class _MprisObject extends DBusObject {
         final pos = (call.values[1] as DBusInt64).value;
         await player.seek(Duration(microseconds: pos));
       case 'OpenUri':
+        final uri = call.values.isNotEmpty
+            ? (call.values[0] as DBusString).value
+            : '';
+        if (uri.isNotEmpty) await player.playRadio(uri, uri);
         break;
     }
   }
