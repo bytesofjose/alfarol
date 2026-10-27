@@ -382,7 +382,7 @@ class SongRow extends StatelessWidget {
           : () => showSongMenu(context,
               song: song, onOpenAlbum: onOpenAlbum),
       child: ListTile(
-      hoverColor: Colors.white.withValues(alpha: 0.2),
+      hoverColor: Colors.white.withValues(alpha: 0.1),
       selected: isCurrent,
       leading: api == null
           ? null
@@ -679,7 +679,7 @@ class _HoverRowBgState extends State<_HoverRowBg> {
       child: Container(
         decoration: BoxDecoration(
           color: _hover
-              ? Colors.white.withValues(alpha: 0.2)
+              ? Colors.white.withValues(alpha: 0.1)
               : widget.base,
           border: widget.bottomBorder == null
               ? null

@@ -59,29 +59,34 @@ class _SongMenuDialogState extends State<_SongMenuDialog> {
       itemCount: opts.length,
       itemBuilder: (_, i) {
         final o = opts[i];
-        return ListTile(
-          mouseCursor: SystemMouseCursors.click,
-          dense: true,
-          selected: _sel == i,
-          leading: Icon(o.icon,
-              size: 20,
-              fill: o.label == 'Favorite' || o.label == 'Unfavorite'
-                  ? 1.0
-                  : 0.0,
-              color: o.label == 'Favorite' || o.label == 'Unfavorite'
-                  ? Colors.pinkAccent
-                  : null),
-          title: Text(o.label),
-          trailing: o.sub
-              ? const Icon(Symbols.chevron_right, size: 18)
-              : null,
-          onTap: () {
-            if (o.sub) {
-              setState(() => _sel = _sel == i ? -1 : i);
-            } else {
-              _run(opts[i].label);
-            }
+        return MouseRegion(
+          onEnter: (_) {
+            if (o.sub && _sel != i) setState(() => _sel = i);
           },
+          child: ListTile(
+            mouseCursor: SystemMouseCursors.click,
+            dense: true,
+            selected: _sel == i,
+            leading: Icon(o.icon,
+                size: 20,
+                fill: o.label == 'Favorite' || o.label == 'Unfavorite'
+                    ? 1.0
+                    : 0.0,
+                color: o.label == 'Favorite' || o.label == 'Unfavorite'
+                    ? Colors.pinkAccent
+                    : null),
+            title: Text(o.label),
+            trailing: o.sub
+                ? const Icon(Symbols.chevron_right, size: 18)
+                : null,
+            onTap: () {
+              if (o.sub) {
+                setState(() => _sel = _sel == i ? -1 : i);
+              } else {
+                _run(opts[i].label);
+              }
+            },
+          ),
         );
       },
     );

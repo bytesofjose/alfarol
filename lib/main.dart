@@ -23,7 +23,7 @@ import 'ui/collections.dart';
 import 'ui/player_bar.dart';
 import 'widgets/husky_mascot.dart';
 
-const alfarolBuildTag = 'build-20261024T';
+const alfarolBuildTag = 'build-20261027U';
 
 class _SearchIntent extends Intent {
   const _SearchIntent();
@@ -212,11 +212,14 @@ void main() async {
       child: const AlfarolApp(),
     ),
   );
-  MprisService(playerCtl).start();
+  _mprisRef = MprisService(playerCtl);
+  _mprisRef!.start();
 }
 
 // ignore: unused_element
 ServerSocket? _instanceSocket;
+
+MprisService? _mprisRef;
 
 Future<bool> _takeInstanceLock() async {
   try {
@@ -722,34 +725,37 @@ class _ShellState extends State<Shell> {
       backgroundColor: store.glass ? Colors.transparent : null,
       body: Container(
         decoration: glassDecor,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Column(
           children: [
-            if (wide)
-              Sidebar(
-                section: section,
-                collapsed: sidebarCollapsed,
-                onFold: () => setState(() {
-                  _forceExpanded = true;
-                  _forceCollapsed = false;
-                }),
-                onCollapse: () => setState(() {
-                  _forceCollapsed = true;
-                  _forceExpanded = false;
-                }),
-                playlistsFuture: _playlistsFuture,
-                playlistsOpen: playlistsOpen,
-                onTogglePlaylists: () =>
-                    setState(() => playlistsOpen = !playlistsOpen),
-                onSection: _goSection,
-                onPlaylist: (p) => setState(() {
-                  _openPlaylist =
-                      (_openPlaylist?['id'] == p['id']) ? null : p;
-                  _openAlbum = null;
-                }),
-                openPlaylistId: _openPlaylist?['id'] as String?,
-                onPlaylistsChanged: _reloadPlaylists,
-              ),
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (wide)
+                    Sidebar(
+                      section: section,
+                      collapsed: sidebarCollapsed,
+                      onFold: () => setState(() {
+                        _forceExpanded = true;
+                        _forceCollapsed = false;
+                      }),
+                      onCollapse: () => setState(() {
+                        _forceCollapsed = true;
+                        _forceExpanded = false;
+                      }),
+                      playlistsFuture: _playlistsFuture,
+                      playlistsOpen: playlistsOpen,
+                      onTogglePlaylists: () =>
+                          setState(() => playlistsOpen = !playlistsOpen),
+                      onSection: _goSection,
+                      onPlaylist: (p) => setState(() {
+                        _openPlaylist =
+                            (_openPlaylist?['id'] == p['id']) ? null : p;
+                        _openAlbum = null;
+                      }),
+                      openPlaylistId: _openPlaylist?['id'] as String?,
+                      onPlaylistsChanged: _reloadPlaylists,
+                    ),
                   Expanded(
                     child: Column(
                       children: [
@@ -764,18 +770,24 @@ class _ShellState extends State<Shell> {
                           onBack: _goBack,
                           onForward: _goForward,
                         ),
-                  Expanded(
-                    child: Container(
-                      color: Theme.of(context).colorScheme.surfaceContainerLow,
-                      child: KeyedSubtree(
-                        key: ValueKey(_libraryKey),
-                        child: _content(),
-                      ),
+                        Expanded(
+                          child: Container(
+                            color: Theme.of(context).colorScheme.surfaceContainerLow,
+                            child: KeyedSubtree(
+                              key: ValueKey(_libraryKey),
+                              child: _content(),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const PlayerBar(),
-                  if (!wide)
-                    NavigationBar(
+                ],
+              ),
+            ),
+            const PlayerBar(),
+            if (!wide)
+              NavigationBar(
                 selectedIndex: [
                   Section.home,
                   Section.search,
@@ -825,9 +837,6 @@ class _ShellState extends State<Shell> {
                       label: 'Local'),
                 ],
               ),
-                ],
-              ),
-            ),
           ],
         )
       ),
