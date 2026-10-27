@@ -86,38 +86,39 @@ class PlayerBar extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          idle
-                              ? const Text('Nothing playing — pick a song',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600))
-                              : Builder(builder: (context) {
-                                  final title =
-                                      '${song?['title'] ?? ''}';
-                                  return _MarqueeTitle(
-                                      text: title, always: true);
-                                }),
-                          if (!idle) ...[
-                            Text('${song?['artist'] ?? ''}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(fontSize: 13)),
-                            _MarqueeTitle(
-                              text: '${song?['album'] ?? ''}',
-                              always: true,
-                              maxChars: 15,
-                              style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(fontSize: 13) ??
-                                  const TextStyle(fontSize: 13),
-                            ),
-                          ],
+                              idle
+                                  ? const Text('Nothing playing — pick a song',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600))
+                                  : Builder(builder: (context) {
+                                      final title =
+                                          '${song?['title'] ?? ''}';
+                                      return _MarqueeTitle(
+                                          text: title, maxChars: 20);
+                                    }),
+                              if (!idle) ...[
+                                _MarqueeTitle(
+                                  text: '${song?['artist'] ?? ''}',
+                                  maxChars: 20,
+                                  style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(fontSize: 13) ??
+                                      const TextStyle(fontSize: 13),
+                                ),
+                                _MarqueeTitle(
+                                  text: '${song?['album'] ?? ''}',
+                                  maxChars: 20,
+                                  style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(fontSize: 13) ??
+                                      const TextStyle(fontSize: 13),
+                                ),
+                              ],
                         ],
                       ),
                     ),
@@ -126,7 +127,25 @@ class PlayerBar extends StatelessWidget {
                         height: 44,
                         child: VerticalDivider(width: 1, thickness: 1),
                       ),
-                      FormatBadge(song: song, animated: true),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          FormatBadge(song: song, animated: true),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Bitrate: ${(() {
+                              final b = fmtBitrate(song['bitRate']);
+                              return b.isEmpty ? '–' : b;
+                            })()}',
+                            maxLines: 1,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(fontSize: 11),
+                          ),
+                        ],
+                      ),
                     ],
                   ],
                 ),
@@ -265,7 +284,8 @@ class PlayerBar extends StatelessWidget {
                           mouseCursor: SystemMouseCursors.click,
                           style: IconButton.styleFrom(
                             padding: EdgeInsets.zero,
-                            minimumSize: const Size(28, 28),
+                            minimumSize: const Size(20, 20),
+                            fixedSize: const Size(20, 20),
                             tapTargetSize:
                                 MaterialTapTargetSize.shrinkWrap,
                           ),
@@ -323,13 +343,11 @@ class PlayerBar extends StatelessWidget {
 class _MarqueeTitle extends StatefulWidget {
   const _MarqueeTitle(
       {required this.text,
-      this.always = false,
       this.style =
           const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       this.maxChars});
 
   final String text;
-  final bool always;
   final TextStyle style;
   final int? maxChars;
 
@@ -394,7 +412,7 @@ class _MarqueeTitleState extends State<_MarqueeTitle> {
           textDirection: TextDirection.ltr,
           maxLines: 1)
         ..layout();
-      if (!widget.always && tp.width <= maxW) {
+      if (tp.width <= maxW) {
         return Text(widget.text,
             maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
       }

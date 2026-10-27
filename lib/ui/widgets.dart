@@ -743,9 +743,9 @@ class _SongTableState extends State<SongTable> {
       _ => 48.0,
     };
     final vPad = switch (cfg.density) {
-      'compact' => 1.0,
-      'large' => 10.0,
-      _ => 4.0,
+      'compact' => 0.0,
+      'large' => 6.0,
+      _ => 2.0,
     };
     final titleSize = switch (cfg.density) {
       'compact' => 13.0,
@@ -811,8 +811,8 @@ class _SongTableState extends State<SongTable> {
                   final dataCols =
                       cfg.columns.where((c) => c != 'more').toList();
                   final hasMore = cfg.columns.contains('more');
-                  final resolved =
-                      _resolvedWidths(cfg, dataCols, cons.maxWidth, visible);
+                  final resolved = _resolvedWidths(
+                      cfg, dataCols, cons.maxWidth, visible, titleSize);
                   var total = 0.0;
                   for (var i = 0; i < dataCols.length; i++) {
                     total += resolved[dataCols[i]]!;
@@ -917,7 +917,7 @@ class _SongTableState extends State<SongTable> {
   }
 
   Map<String, double> _resolvedWidths(TableConfig cfg, List<String> cols,
-      double maxWidth, List<Map<String, dynamic>> rows) {
+      double maxWidth, List<Map<String, dynamic>> rows, double titleSize) {
     final base = <String, double>{for (final id in cols) id: _widthFor(cfg, id)};
     if (cfg.autoFit) {
       for (final id in cols) {
@@ -926,7 +926,7 @@ class _SongTableState extends State<SongTable> {
         final headerStyle =
             const TextStyle(fontSize: 13, fontWeight: FontWeight.bold);
         var w = _textWidth(_fitLabels[id]!, headerStyle);
-        const cellStyle = TextStyle(fontSize: 14);
+        final cellStyle = TextStyle(fontSize: id == 'title' ? titleSize : 14);
         for (final s in rows) {
           final cw = _textWidth(_cellText(s, id), cellStyle);
           if (cw > w) w = cw;
