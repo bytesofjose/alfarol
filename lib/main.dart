@@ -1401,6 +1401,43 @@ class ManageServersDialog extends StatefulWidget {
 }
 
 class _ManageServersDialogState extends State<ManageServersDialog> {
+  final Map<String, bool> _adminById = {};
+  final Set<String> _checkingAdmin = {};
+  final Map<String, bool> _restartingById = {};
+
+  Future<void> _ensureAdmin(ServerProfile s) async {
+    if (_adminById.containsKey(s.id) || _checkingAdmin.contains(s.id)) return;
+    if ((s.password ?? '').isEmpty) {
+      _adminById[s.id] = false;
+      return;
+    }
+    _checkingAdmin.add(s.id);
+    try {
+      final api = SubsonicApi(
+          baseUrl: s.baseUrl, username: s.username, password: s.password ?? '');
+      final admin = await api.isAdmin();
+      if (mounted) setState(() => _adminById[s.id] = admin);
+    } catch (_) {
+      if (mounted) setState(() => _adminById[s.id] = false);
+    } finally {
+      _checkingAdmin.remove(s.id);
+    }
+  }
+
+  Future<void> _restartService(BuildContext context, ServerProfile s) async {
+    if (_restartingById[s.id] == true) return;
+    setState(() => _restartingById[s.id] = true);
+    final api = SubsonicApi(
+        baseUrl: s.baseUrl, username: s.username, password: s.password ?? '');
+    final ok = await api.startScan();
+    if (!context.mounted) return;
+    setState(() => _restartingById[s.id] = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(ok
+            ? 'Library scan started on ${s.name}'
+            : 'Could not restart ${s.name}')));
+  }
+
   Future<void> _edit(
       BuildContext context, ServerStore store, ServerProfile? p) async {
     final name = TextEditingController(text: p?.name ?? '');
@@ -1477,6 +1514,8 @@ class _ManageServersDialogState extends State<ManageServersDialog> {
       p.username = user.text.trim();
       p.password = pass.text.isEmpty ? null : pass.text;
       await store.update(p);
+      _adminById.remove(p.id);
+      _checkingAdmin.remove(p.id);
     }
   }
 
@@ -1500,29 +1539,47 @@ class _ManageServersDialogState extends State<ManageServersDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final s in store.servers)
-              ListTile(
-                leading: CircleAvatar(
-                    child: Text(
-                        s.name.isNotEmpty ? s.name[0].toUpperCase() : '?')),
-                title: Text(s.name),
-                subtitle: Text(
-                    '${s.username}@${Uri.tryParse(s.baseUrl)?.host ?? s.baseUrl}'),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                        mouseCursor: SystemMouseCursors.click,
-                        tooltip: 'Edit',
-                        icon: const Icon(Symbols.edit),
-                        onPressed: () => _edit(context, store, s)),
-                    IconButton(
-                        mouseCursor: SystemMouseCursors.click,
-                        tooltip: 'Delete',
-                        icon: const Icon(Symbols.delete),
-                        onPressed: () => store.remove(s.id)),
-                  ],
-                ),
-              ),
+              Builder(builder: (ctx) {
+                _ensureAdmin(s);
+                final isAdmin = _adminById[s.id] == true;
+                final restarting = _restartingById[s.id] == true;
+                return ListTile(
+                  leading: CircleAvatar(
+                      child: Text(
+                          s.name.isNotEmpty ? s.name[0].toUpperCase() : '?')),
+                  title: Text(s.name),
+                  subtitle: Text(
+                      '${s.username}@${Uri.tryParse(s.baseUrl)?.host ?? s.baseUrl}'),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (isAdmin)
+                        restarting
+                            ? const SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2))
+                            : IconButton(
+                                mouseCursor: SystemMouseCursors.click,
+                                tooltip: 'Restart service',
+                                icon: const Icon(Symbols.refresh),
+                                onPressed: () =>
+                                    _restartService(context, s)),
+                      IconButton(
+                          mouseCursor: SystemMouseCursors.click,
+                          tooltip: 'Edit',
+                          icon: const Icon(Symbols.edit),
+                          onPressed: () => _edit(context, store, s)),
+                      IconButton(
+                          mouseCursor: SystemMouseCursors.click,
+                          tooltip: 'Delete',
+                          icon: const Icon(Symbols.delete),
+                          onPressed: () => store.remove(s.id)),
+                    ],
+                  ),
+                );
+              }),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom().copyWith(
