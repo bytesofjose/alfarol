@@ -183,13 +183,49 @@ class _CinemaBackdrop extends StatelessWidget {
   }
 }
 
-class _CinemaBar extends StatelessWidget {
+class _CinemaBar extends StatefulWidget {
   const _CinemaBar();
+
+  @override
+  State<_CinemaBar> createState() => _CinemaBarState();
+}
+
+class _CinemaBarState extends State<_CinemaBar> {
+  Timer? _poll;
+  bool _busy = false;
+  Duration _pos = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _poll = Timer.periodic(const Duration(milliseconds: 500), (_) async {
+      if (!mounted || _busy) return;
+      _busy = true;
+      try {
+        final p = await context.read<PlayerController>().freshPosition();
+        if (!mounted) return;
+        if (p != _pos) setState(() => _pos = p);
+      } finally {
+        _busy = false;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final player = context.watch<PlayerController>();
     final playing = player.stateLabel == 'playing';
+    final dur = player.durationNow;
+    final max = dur.inMilliseconds.toDouble();
+    final v = max <= 0
+        ? 0.0
+        : _pos.inMilliseconds.toDouble().clamp(0.0, max);
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       child: Column(
@@ -200,49 +236,24 @@ class _CinemaBar extends StatelessWidget {
               widthFactor: 0.8,
               child: Row(
                 children: [
-                  StreamBuilder<Duration>(
-                    stream: player.positionStream,
-                    builder: (context, posSnap) {
-                      final pos = posSnap.data ?? Duration.zero;
-                      return Text(fmtDuration(pos),
-                          style: Theme.of(context).textTheme.bodySmall);
-                    },
-                  ),
+                  Text(fmtDuration(_pos),
+                      style: Theme.of(context).textTheme.bodySmall),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: StreamBuilder<Duration>(
-                      stream: player.positionStream,
-                      builder: (context, posSnap) =>
-                          StreamBuilder<Duration?>(
-                        stream: player.durationStream,
-                        builder: (context, durSnap) {
-                          final pos = posSnap.data ?? Duration.zero;
-                          final dur = durSnap.data ?? Duration.zero;
-                          final max = dur.inMilliseconds.toDouble();
-                          final v = max <= 0
-                              ? 0.0
-                              : (pos.inMilliseconds.toDouble())
-                                  .clamp(0.0, max);
-                          return Slider(
-                            mouseCursor: SystemMouseCursors.click,
-                            value: v,
-                            max: max <= 0 ? 1 : max,
-                            onChanged: (nv) => player.seek(Duration(
-                                milliseconds: nv.toInt())),
-                          );
-                        },
-                      ),
+                    child: Slider(
+                      mouseCursor: SystemMouseCursors.click,
+                      value: v,
+                      max: max <= 0 ? 1 : max,
+                      onChanged: (nv) {
+                        final d = Duration(milliseconds: nv.toInt());
+                        setState(() => _pos = d);
+                        player.seek(d);
+                      },
                     ),
                   ),
                   const SizedBox(width: 8),
-                  StreamBuilder<Duration?>(
-                    stream: player.durationStream,
-                    builder: (context, durSnap) {
-                      final dur = durSnap.data ?? Duration.zero;
-                      return Text(fmtDuration(dur),
-                          style: Theme.of(context).textTheme.bodySmall);
-                    },
-                  ),
+                  Text(fmtDuration(dur),
+                      style: Theme.of(context).textTheme.bodySmall),
                 ],
               ),
             ),
