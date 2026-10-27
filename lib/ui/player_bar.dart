@@ -62,7 +62,7 @@ class PlayerBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
-            flex: 3,
+            flex: 5,
             child: FractionallySizedBox(
               heightFactor: 0.9,
               alignment: Alignment.centerLeft,
@@ -75,12 +75,12 @@ class PlayerBar extends StatelessWidget {
                         mouseCursor: SystemMouseCursors.click,
                         onTap: () => openCinema(context),
                         child: Cover(
-                            url: api.coverUrl(coverId, size: 100), size: 56, radius: 6),
+                            url: api.coverUrl(coverId, size: 100), size: 52, radius: 6),
                       )
                     else
-                      HuskyMascot(size: 56, happy: playing),
-                    const SizedBox(width: 10),
-                    Expanded(
+                      HuskyMascot(size: 52, happy: playing),
+                    const SizedBox(width: 8),
+                    Flexible(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
@@ -133,17 +133,17 @@ class PlayerBar extends StatelessWidget {
                         children: [
                           FormatBadge(song: song, animated: true),
                           const SizedBox(height: 2),
-                          Text(
-                            'Bitrate: ${(() {
-                              final b = fmtBitrate(song['bitRate']);
-                              return b.isEmpty ? '–' : b;
-                            })()}',
-                            maxLines: 1,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(fontSize: 11),
-                          ),
+                              Text(
+                                'Bitrate: ${(() {
+                                  final b = fmtBitrate(song['bitRate']);
+                                  return b.isEmpty ? '–' : b;
+                                })()}',
+                                maxLines: 1,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(fontSize: 10),
+                              ),
                         ],
                       ),
                     ],
@@ -151,11 +151,11 @@ class PlayerBar extends StatelessWidget {
                 ),
               ),
               ),
-        Expanded(
-          flex: 4,
-          child: Container(
-            alignment: Alignment.center,
-            child: Column(
+          Expanded(
+            flex: 5,
+            child: Container(
+              alignment: Alignment.center,
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -233,10 +233,10 @@ class PlayerBar extends StatelessWidget {
             ),
           ),
         ),
-              Expanded(
-                flex: 3,
-                child: Container(
-                  alignment: Alignment.centerRight,
+                Expanded(
+                  flex: 4,
+                  child: Container(
+                    alignment: Alignment.centerRight,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.end,
@@ -298,7 +298,7 @@ class PlayerBar extends StatelessWidget {
                           onPressed: player.toggleMute,
                         ),
                         SizedBox(
-                          width: 120,
+                          width: 104,
                           child: _VolumeControl(),
                         ),
                         IconButton(
