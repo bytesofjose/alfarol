@@ -322,7 +322,7 @@ class _CinemaQueue extends StatelessWidget {
           dense: true,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          hoverColor: scheme.primary.withValues(alpha: 0.28),
+          hoverColor: Colors.white.withValues(alpha: 0.1),
           selectedTileColor: scheme.primary.withValues(alpha: 0.2),
           selected: i == player.queueIndex,
           title: Text('${s['title'] ?? '?'}',

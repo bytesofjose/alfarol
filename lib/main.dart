@@ -23,7 +23,7 @@ import 'ui/collections.dart';
 import 'ui/player_bar.dart';
 import 'widgets/husky_mascot.dart';
 
-const alfarolBuildTag = 'build-20261027V';
+const alfarolBuildTag = 'build-20261027W';
 
 class _SearchIntent extends Intent {
   const _SearchIntent();
@@ -228,6 +228,19 @@ void main() async {
   );
   _mprisRef = MprisService(playerCtl);
   _mprisRef!.start();
+  HardwareKeyboard.instance.addHandler(_escClosesTop);
+}
+
+bool _escClosesTop(KeyEvent event) {
+  if (event is KeyDownEvent &&
+      event.logicalKey == LogicalKeyboardKey.escape) {
+    final nav = _rootNav.currentState;
+    if (nav != null && nav.canPop()) {
+      nav.pop();
+      return true;
+    }
+  }
+  return false;
 }
 
 // ignore: unused_element
