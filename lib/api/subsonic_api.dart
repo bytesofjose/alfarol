@@ -276,4 +276,48 @@ class SubsonicApi {
     if (ll is Map && ll['lyrics'] != null) return '${ll['lyrics']}';
     return '';
   }
+
+  Future<Map<String, dynamic>?> getUser(String targetUsername) async {
+    try {
+      final sub = await _get('getUser.view', {'username': targetUsername});
+      final u = sub['user'];
+      if (u is Map) return u.cast<String, dynamic>();
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> isAdmin() async {
+    final u = await getUser(username);
+    if (u == null) return false;
+    final v = u['adminRole'];
+    if (v is bool) return v;
+    if (v is String) return v.toLowerCase() == 'true';
+    return false;
+  }
+
+  Future<bool> startScan({bool fullScan = false}) async {
+    try {
+      await _get('startScan.view', fullScan ? {'fullScan': 'true'} : {});
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> isScanning() async {
+    try {
+      final sub = await _get('getScanStatus.view');
+      final st = sub['scanStatus'];
+      if (st is Map) {
+        final s = st['scanning'];
+        if (s is bool) return s;
+        if (s is String) return s.toLowerCase() == 'true';
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
 }
