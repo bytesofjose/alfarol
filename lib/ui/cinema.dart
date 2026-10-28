@@ -317,21 +317,76 @@ class _CinemaQueue extends StatelessWidget {
       itemCount: player.queue.length,
       itemBuilder: (_, i) {
         final s = player.queue[i];
-        return ListTile(
-          mouseCursor: SystemMouseCursors.click,
-          dense: true,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          hoverColor: Colors.white.withValues(alpha: 0.1),
-          selectedTileColor: scheme.primary.withValues(alpha: 0.2),
-          selected: i == player.queueIndex,
-          title: Text('${s['title'] ?? '?'}',
-              maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text('${s['artist'] ?? ''}',
-              maxLines: 1, overflow: TextOverflow.ellipsis),
+        final selected = i == player.queueIndex;
+        return _CinemaQueueRow(
+          selected: selected,
+          selectedColor: scheme.primary.withValues(alpha: 0.2),
+          title: '${s['title'] ?? '?'}',
+          subtitle: '${s['artist'] ?? ''}',
           onTap: () => player.playSongs(player.queue, start: i),
         );
       },
+    );
+  }
+}
+
+class _CinemaQueueRow extends StatefulWidget {
+  const _CinemaQueueRow({
+    required this.selected,
+    required this.selectedColor,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final Color selectedColor;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  State<_CinemaQueueRow> createState() => _CinemaQueueRowState();
+}
+
+class _CinemaQueueRowState extends State<_CinemaQueueRow> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: Container(
+        decoration: BoxDecoration(
+          color: _hover
+              ? Colors.white.withValues(alpha: 0.1)
+              : (widget.selected ? widget.selectedColor : null),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          hoverColor: Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          onTap: widget.onTap,
+          child: Padding(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(widget.title,
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(widget.subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

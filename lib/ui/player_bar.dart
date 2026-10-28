@@ -284,8 +284,7 @@ class PlayerBar extends StatelessWidget {
                           mouseCursor: SystemMouseCursors.click,
                           style: IconButton.styleFrom(
                             padding: EdgeInsets.zero,
-                            minimumSize: const Size(20, 20),
-                            fixedSize: const Size(20, 20),
+                            minimumSize: const Size(28, 28),
                             tapTargetSize:
                                 MaterialTapTargetSize.shrinkWrap,
                           ),
