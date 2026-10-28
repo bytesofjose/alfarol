@@ -25,7 +25,7 @@ class _VolumeControlState extends State<_VolumeControl> {
     final player = context.watch<PlayerController>();
     return Slider(
       mouseCursor: SystemMouseCursors.click,
-      padding: EdgeInsets.zero,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       value: (_drag ?? player.volume).clamp(0.0, 1.0),
       onChanged: (v) => setState(() => _drag = v),
       onChangeEnd: (v) async {
@@ -52,7 +52,7 @@ class PlayerBar extends StatelessWidget {
     final starred = song != null && song['starred'] != null;
     final downloaded = song != null && offline.has(song['id'] as String);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       decoration: BoxDecoration(
         color: store.glass
             ? Theme.of(context).colorScheme.surface.withValues(alpha: store.glassOpacity)
@@ -63,7 +63,7 @@ class PlayerBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
-            flex: 5,
+            flex: 6,
             child: FractionallySizedBox(
               heightFactor: 0.9,
               alignment: Alignment.centerLeft,
@@ -125,7 +125,7 @@ class PlayerBar extends StatelessWidget {
                     ),
                     if (song != null && store.badgePlaybar) ...[
                       const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 6),
+                        padding: EdgeInsets.symmetric(horizontal: 10),
                         child: SizedBox(
                           height: 44,
                           child: VerticalDivider(width: 1, thickness: 1),
@@ -156,7 +156,7 @@ class PlayerBar extends StatelessWidget {
               ),
               ),
           Expanded(
-            flex: 5,
+            flex: 4,
             child: Container(
               alignment: Alignment.center,
               child: Column(
@@ -170,12 +170,22 @@ class PlayerBar extends StatelessWidget {
               children: [
                 IconButton(
                   mouseCursor: SystemMouseCursors.click,
+                  style: IconButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(30, 30),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                   tooltip: 'Stop',
                   icon: const Icon(Symbols.stop),
                   onPressed: player.stop,
                 ),
                 IconButton(
                   mouseCursor: SystemMouseCursors.click,
+                  style: IconButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(30, 30),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                   tooltip: 'Shuffle',
                   icon: Icon(
                       player.shuffle ? Symbols.shuffle_on : Symbols.shuffle),
@@ -186,17 +196,32 @@ class PlayerBar extends StatelessWidget {
                 ),
                 IconButton(
                     mouseCursor: SystemMouseCursors.click,
+                    style: IconButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(30, 30),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
                     tooltip: 'Previous',
                     icon: const Icon(Symbols.skip_previous),
                     onPressed: () => player.prev()),
                 OrbPlayButton(playing: playing, onTap: player.toggle),
                 IconButton(
                     mouseCursor: SystemMouseCursors.click,
+                    style: IconButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(30, 30),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
                     tooltip: 'Next',
                     icon: const Icon(Symbols.skip_next),
                     onPressed: () => player.next()),
                 IconButton(
                   mouseCursor: SystemMouseCursors.click,
+                  style: IconButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(30, 30),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                   tooltip: switch (player.repeatMode) {
                     1 => 'Repeat all',
                     2 => 'Repeat one',
@@ -214,6 +239,11 @@ class PlayerBar extends StatelessWidget {
                 ),
                 IconButton(
                     mouseCursor: SystemMouseCursors.click,
+                    style: IconButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(30, 30),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
                     tooltip: 'Queue',
                     icon: const Icon(Symbols.queue_music),
                     onPressed: () => showModalBottomSheet(
