@@ -25,6 +25,7 @@ class _VolumeControlState extends State<_VolumeControl> {
     final player = context.watch<PlayerController>();
     return Slider(
       mouseCursor: SystemMouseCursors.click,
+      padding: EdgeInsets.zero,
       value: (_drag ?? player.volume).clamp(0.0, 1.0),
       onChanged: (v) => setState(() => _drag = v),
       onChangeEnd: (v) async {
@@ -123,9 +124,12 @@ class PlayerBar extends StatelessWidget {
                       ),
                     ),
                     if (song != null && store.badgePlaybar) ...[
-                      const SizedBox(
-                        height: 44,
-                        child: VerticalDivider(width: 1, thickness: 1),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 6),
+                        child: SizedBox(
+                          height: 44,
+                          child: VerticalDivider(width: 1, thickness: 1),
+                        ),
                       ),
                       Column(
                         mainAxisSize: MainAxisSize.min,
@@ -493,13 +497,17 @@ class _MarqueeTitleState extends State<_MarqueeTitle> {
                             seed: '${song?['id'] ?? 'idle'}',
                           ),
                         ),
-                      _ => Slider(
-                          mouseCursor: SystemMouseCursors.click,
-                          value: frac,
-                          onChanged: idle
-                              ? null
-                              : (v) => player.seek(Duration(
-                                  milliseconds: (dur.inMilliseconds * v).toInt())),
+                      _ => SizedBox(
+                          height: 12,
+                          child: Slider(
+                            mouseCursor: SystemMouseCursors.click,
+                            value: frac,
+                            onChanged: idle
+                                ? null
+                                : (v) => player.seek(Duration(
+                                    milliseconds:
+                                        (dur.inMilliseconds * v).toInt())),
+                          ),
                         ),
                     };
                   },
