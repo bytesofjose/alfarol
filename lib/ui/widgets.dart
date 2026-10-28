@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/material.dart';
+import 'package:palette_generator/palette_generator.dart';
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 import '../player/player_controller.dart';
@@ -1703,7 +1704,7 @@ class _TableConfigureDialogState extends State<TableConfigureDialog> {
 
 // ---------- Collection banner ----------
 
-class CollectionBanner extends StatelessWidget {
+class CollectionBanner extends StatefulWidget {
   const CollectionBanner({
     super.key,
     required this.title,
@@ -1722,10 +1723,28 @@ class CollectionBanner extends StatelessWidget {
   final VoidCallback? onDownloadAll;
 
   @override
+  State<CollectionBanner> createState() => _CollectionBannerState();
+}
+
+class _CollectionBannerState extends State<CollectionBanner> {
+  Future<PaletteGenerator>? _pal;
+  String? _palUrl;
+
+  @override
   Widget build(BuildContext context) {
-    final seed = Theme.of(context).colorScheme.primary;
+    if (widget.coverUrl != _palUrl) {
+      _palUrl = widget.coverUrl;
+      _pal = _palUrl == null
+          ? null
+          : PaletteGenerator.fromImageProvider(NetworkImage(_palUrl!));
+    }
     final surface = Theme.of(context).colorScheme.surface;
-    return Container(
+    return FutureBuilder<PaletteGenerator>(
+      future: _pal,
+      builder: (context, snap) {
+        final seed = snap.data?.dominantColor?.color ??
+            Theme.of(context).colorScheme.primary;
+        return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -1764,12 +1783,12 @@ class CollectionBanner extends StatelessWidget {
             padding: const EdgeInsets.all(20),
             child: Row(
               children: [
-                if (coverUrl != null)
-                  Cover(url: coverUrl!, size: 96, radius: 12)
+                if (widget.coverUrl != null)
+                  Cover(url: widget.coverUrl!, size: 120, radius: 12)
                 else
                   Container(
-                    width: 96,
-                    height: 96,
+                    width: 120,
+                    height: 120,
                     decoration: BoxDecoration(
                       color: Theme.of(context)
                           .colorScheme
@@ -1777,18 +1796,18 @@ class CollectionBanner extends StatelessWidget {
                           .withValues(alpha: 0.6),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Symbols.library_music, size: 48),
+                    child: const Icon(Symbols.library_music, size: 60),
                   ),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title,
+                      Text(widget.title,
                           style: const TextStyle(
                               fontSize: 24, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 4),
-                      Text(stats,
+                      Text(widget.stats,
                           style: Theme.of(context).textTheme.bodyMedium),
                       const SizedBox(height: 12),
                       Row(
@@ -1796,24 +1815,24 @@ class CollectionBanner extends StatelessWidget {
                           IconButton.filled(
                             mouseCursor: SystemMouseCursors.click,
                             tooltip: 'Play all',
-                            onPressed: onPlayAll,
+                            onPressed: widget.onPlayAll,
                             icon: const Icon(Symbols.play_arrow),
                           ),
-                          if (onShuffleAll != null) ...[
+                          if (widget.onShuffleAll != null) ...[
                             const SizedBox(width: 8),
                             IconButton(
                               mouseCursor: SystemMouseCursors.click,
                               tooltip: 'Shuffle all',
-                              onPressed: onShuffleAll,
+                              onPressed: widget.onShuffleAll,
                               icon: const Icon(Symbols.shuffle),
                             ),
                           ],
-                          if (onDownloadAll != null) ...[
+                          if (widget.onDownloadAll != null) ...[
                             const SizedBox(width: 8),
                             IconButton(
                               mouseCursor: SystemMouseCursors.click,
                               tooltip: 'Download all',
-                              onPressed: onDownloadAll,
+                              onPressed: widget.onDownloadAll,
                               icon: const Icon(Symbols.download),
                             ),
                           ],
@@ -1827,6 +1846,8 @@ class CollectionBanner extends StatelessWidget {
           ),
         ],
       ),
+        );
+      },
     );
   }
 }

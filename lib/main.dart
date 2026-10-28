@@ -1180,7 +1180,29 @@ class TopBar extends StatelessWidget {
             );
             final iconSize = compact ? 17.0 : 18.0;
             final gap = compact ? 2.0 : 6.0;
-            return Row(
+            final searchBox = SizedBox(
+              width: compact ? 160 : 240,
+              child: TextField(
+                controller: searchCtl,
+                mouseCursor: SystemMouseCursors.text,
+                decoration: InputDecoration(
+                  hintText: 'Search (Ctrl+F)',
+                  prefixIcon: const Icon(Symbols.search, size: 20),
+                  filled: true,
+                  fillColor: Theme.of(context).colorScheme.surface,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                  isDense: true,
+                ),
+                onSubmitted: onSearch,
+              ),
+            );
+            return Stack(
+              children: [
+                Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 IconButton(
@@ -1196,29 +1218,6 @@ class TopBar extends StatelessWidget {
                   tooltip: 'Forward',
                   icon: Icon(Symbols.arrow_forward, size: iconSize),
                   onPressed: canForward ? onForward : null,
-                ),
-                SizedBox(
-                  width: compact ? 160 : 240,
-                  child: TextField(
-                    controller: searchCtl,
-                    mouseCursor: SystemMouseCursors.text,
-                    decoration: InputDecoration(
-                      hintText: 'Search (Ctrl+F)',
-                      prefixIcon:
-                          const Icon(Symbols.search, size: 20),
-                      filled: true,
-                      fillColor:
-                          Theme.of(context).colorScheme.surface,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide.none,
-                      ),
-                      contentPadding:
-                          const EdgeInsets.symmetric(vertical: 6),
-                      isDense: true,
-                    ),
-                    onSubmitted: onSearch,
-                  ),
                 ),
                 const Spacer(),
             if (nowPlaying.isNotEmpty) ...[
@@ -1420,6 +1419,11 @@ class TopBar extends StatelessWidget {
               tooltip: 'Close',
               onPressed: () => windowManager.close(),
             ),
+                  ],
+                ),
+                Positioned.fill(
+                  child: Center(child: searchBox),
+                ),
               ],
             );
           },
