@@ -302,7 +302,7 @@ class ConnectPage extends StatefulWidget {
 }
 
 class _ConnectPageState extends State<ConnectPage> {
-  final server = TextEditingController(text: 'http://YOUR-SERVER:4533');
+  final server = TextEditingController();
   final user = TextEditingController();
   final pass = TextEditingController();
   bool keepLogged = false;
@@ -1481,8 +1481,7 @@ class _ManageServersDialogState extends State<ManageServersDialog> {
   Future<void> _edit(
       BuildContext context, ServerStore store, ServerProfile? p) async {
     final name = TextEditingController(text: p?.name ?? '');
-    final url =
-        TextEditingController(text: p?.baseUrl ?? 'http://YOUR-SERVER:4533');
+    final url = TextEditingController(text: p?.baseUrl ?? '');
     final user = TextEditingController(text: p?.username ?? '');
     final pass = TextEditingController(text: p?.password ?? '');
     String? error;
