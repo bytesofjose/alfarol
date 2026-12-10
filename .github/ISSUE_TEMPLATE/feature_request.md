@@ -1,3 +1,8 @@
+---
+name: Feature request
+description: An outcome Alfarol does not provide yet.
+labels: [enhancement]
+---
 ## Goal
 ---
 Outcome wanted, not a button ("export a month of invoices", not "add PDF button").
