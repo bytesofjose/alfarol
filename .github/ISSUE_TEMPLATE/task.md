@@ -1,3 +1,8 @@
+---
+name: Task
+description: Planned build work with acceptance criteria.
+labels: [task]
+---
 ## Context
 ---
 Why this exists, in the issue's own words.

@@ -1,3 +1,8 @@
+---
+name: Bug report
+description: Something in Alfarol does not work as expected.
+labels: [bug]
+---
 ## Describe the bug
 ---
 One-paragraph symptom, plain words.
