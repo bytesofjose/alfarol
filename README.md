@@ -47,7 +47,6 @@ No defaults point at any server. Session persists only when
 - `lib/player/` — playback controller.
 - `lib/ui/` — tabs, collections, cinema, player bar.
 - `lib/widgets/husky_mascot.dart` — mascot, drawn in code.
-- `docs/` — build history per feedback round.
 
 ## Status
 
