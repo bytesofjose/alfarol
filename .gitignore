@@ -16,3 +16,4 @@ macos/Flutter/ephemeral/
 .DS_Store
 .env
 *.log
+.flutter-plugins-dependencies
