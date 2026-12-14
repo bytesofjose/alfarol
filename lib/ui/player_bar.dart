@@ -6,6 +6,7 @@ import '../offline.dart';
 import '../settings.dart';
 import 'now_playing.dart';
 import 'widgets.dart';
+import 'anim_gate.dart';
 import '../widgets/husky_mascot.dart';
 
 // ---------- Bottom player bar ----------
@@ -391,6 +392,7 @@ class _MarqueeTitle extends StatefulWidget {
 class _MarqueeTitleState extends State<_MarqueeTitle> {
   final _ctrl = ScrollController();
   bool _running = false;
+  bool _playing = false;
 
   @override
   void dispose() {
@@ -410,24 +412,31 @@ class _MarqueeTitleState extends State<_MarqueeTitle> {
   void _loop(double max) async {
     if (_running) return;
     _running = true;
-    while (mounted) {
+    while (mounted && _playing) {
       await Future.delayed(const Duration(milliseconds: 700));
-      if (!mounted || !_ctrl.hasClients) return;
+      if (!mounted || !_playing || !_ctrl.hasClients) break;
       final span = (widget.text.characters.length * 80)
           .clamp(1200, 5000)
           .toInt();
       await _ctrl.animateTo(max,
           duration: Duration(milliseconds: span), curve: Curves.linear);
-      if (!mounted || !_ctrl.hasClients) return;
+      if (!mounted || !_playing || !_ctrl.hasClients) break;
       await Future.delayed(const Duration(milliseconds: 700));
-      if (!mounted || !_ctrl.hasClients) return;
+      if (!mounted || !_playing || !_ctrl.hasClients) break;
       _ctrl.jumpTo(0);
     }
+    _running = false;
   }
 
   @override
   Widget build(BuildContext context) {
     final style = widget.style;
+    final playing = shouldAnimateMarquee(
+        playing: context.watch<PlayerController>().isPlaying);
+    if (_playing && !playing && _ctrl.hasClients) {
+      _ctrl.jumpTo(0);
+    }
+    _playing = playing;
     return LayoutBuilder(builder: (context, cons) {
       var maxW = cons.maxWidth;
       final mc = widget.maxChars;
@@ -454,7 +463,9 @@ class _MarqueeTitleState extends State<_MarqueeTitle> {
             maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _ctrl.hasClients) _loop(_ctrl.position.maxScrollExtent);
+        if (mounted && playing && _ctrl.hasClients) {
+          _loop(_ctrl.position.maxScrollExtent);
+        }
       });
       return SizedBox(
         width: maxW,
