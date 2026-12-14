@@ -9,6 +9,7 @@ import '../player/player_controller.dart';
 import '../settings.dart';
 import '../api/subsonic_api.dart';
 import 'cinema.dart';
+import 'anim_gate.dart';
 import 'song_menu.dart';
 
 /// Tab-level future cache: survives remounts (tab navigation) so lists
@@ -121,48 +122,23 @@ class FormatBadge extends StatefulWidget {
   State<FormatBadge> createState() => _FormatBadgeState();
 }
 
-class _FormatBadgeState extends State<FormatBadge>
-    with SingleTickerProviderStateMixin {
-  AnimationController? _ctl;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.animated) {
-      _ctl = AnimationController(
-          vsync: this, duration: const Duration(milliseconds: 2800))
-        ..repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _ctl?.dispose();
-    super.dispose();
-  }
-
+class _FormatBadgeState extends State<FormatBadge> {
   @override
   Widget build(BuildContext context) {
     final fmt = formatOf(widget.song);
     if (fmt.isEmpty) return const SizedBox.shrink();
     final store = context.watch<SettingsStore>();
-    final pill = badgePill(context, widget.song);
-    final ctl = _ctl;
-    if (!widget.animated || ctl == null) {
+    final playing = context.watch<PlayerController>().isPlaying;
+    if (!shouldAnimateBadge(
+      animated: widget.animated,
+      shimmerEnabled: store.badgeShimmer,
+      playing: playing,
+    )) {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Text(' '),
-          pill,
-        ],
-      );
-    }
-    if (!store.badgeShimmer) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text(' '),
-          pill,
+          badgePill(context, widget.song),
         ],
       );
     }

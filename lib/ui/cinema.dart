@@ -8,6 +8,7 @@ import 'package:palette_generator/palette_generator.dart';
 import '../player/player_controller.dart';
 import 'lyrics.dart';
 import 'widgets.dart';
+import 'anim_gate.dart';
 import '../widgets/husky_mascot.dart';
 
 class CinemaPage extends StatefulWidget {
@@ -664,8 +665,7 @@ class _CinemaVisualState extends State<_CinemaVisual>
   void initState() {
     super.initState();
     _clock = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 1600))
-      ..repeat();
+        vsync: this, duration: const Duration(milliseconds: 1600));
   }
 
   @override
@@ -682,7 +682,9 @@ class _CinemaVisualState extends State<_CinemaVisual>
       return const Center(child: Text('Nothing playing'));
     }
     final songId = player.currentSong?['id']?.hashCode ?? 0;
-    if (player.stateLabel == 'playing') {
+    final visualPlaying =
+        shouldAnimateVisual(playing: player.stateLabel == 'playing');
+    if (visualPlaying) {
       if (!_clock.isAnimating) _clock.repeat();
     } else {
       if (_clock.isAnimating) _clock.stop();
