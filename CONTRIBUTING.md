@@ -28,6 +28,13 @@ without maintainer approval.
 
 ## Tests
 
-No automated suite yet. Manual verification: launch via `./run.sh`,
-confirm window title tag matches `About`, exercise changed flow,
-report window width with layout verdicts.
+Automated unit tests live in `test/` (pure logic only: auth token, queue
+index math, table config, marquee slice, animation gates).
+
+- Run locally: `flutter test`
+- `flutter analyze` and `flutter test` gate every change in CI; the
+  homelab deploy runs only after the test job passes.
+- No golden/UI tests and no tests against a live server yet.
+- Manual verification still applies for UI changes: launch via `./run.sh`,
+  confirm window title tag matches `About`, exercise changed flow,
+  report window width with layout verdicts.

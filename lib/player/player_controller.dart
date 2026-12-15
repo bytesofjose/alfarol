@@ -2,6 +2,7 @@ import 'package:audioplayers/audioplayers.dart' as ap;
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 import '../api/subsonic_api.dart';
+import 'queue_math.dart';
 
 /// Playback engines. 'mpv' = media_kit (native mpv). 'web' = audioplayers
 /// (plain HTTP streaming like a browser <audio> element, Feishin-style).
@@ -162,7 +163,7 @@ class PlayerController extends ChangeNotifier {
         api?.scrobble(song['id'] as String);
       } catch (_) {}
     }
-    if (repeatMode == 2 && radioLabel == null) {
+    if (replayCurrentOnEnd(repeatMode: repeatMode, isRadio: radioLabel != null)) {
       await _openCurrent(fromStart: true);
       return;
     }
@@ -361,22 +362,15 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> next({bool auto = false}) {
     if (radioLabel != null) return Future.value();
-    if (queue.length <= 1) {
-      if (queue.length == 1 && repeatMode == 1 && auto) return _playIndex(0);
-      return Future.value();
-    }
-    if (shuffle) {
-      var n = queueIndex;
-      while (n == queueIndex) {
-        n = DateTime.now().microsecondsSinceEpoch % queue.length;
-      }
-      return _playIndex(n);
-    }
-    var n = queueIndex + 1;
-    if (n >= queue.length) {
-      if (repeatMode != 1) return Future.value();
-      n = 0;
-    }
+    final n = nextIndexFor(
+      length: queue.length,
+      current: queueIndex,
+      repeatMode: repeatMode,
+      auto: auto,
+      shuffle: shuffle,
+      randomBelow: (bound) => DateTime.now().microsecondsSinceEpoch % bound,
+    );
+    if (n == null) return Future.value();
     return _playIndex(n);
   }
   Future<void> prev() async {
