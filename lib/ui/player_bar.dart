@@ -441,7 +441,7 @@ class _MarqueeTitleState extends State<_MarqueeTitle> {
       var maxW = cons.maxWidth;
       final mc = widget.maxChars;
       if (mc != null && mc > 0 && widget.text.isNotEmpty) {
-        final sample = widget.text.characters.take(mc).toString();
+        final sample = marqueeSample(widget.text, mc);
         final cap = TextPainter(
             text: TextSpan(text: sample, style: style),
             textDirection: TextDirection.ltr,
