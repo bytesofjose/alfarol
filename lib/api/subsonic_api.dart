@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
+String subsonicToken(String password, String salt) =>
+    md5.convert(utf8.encode(password + salt)).toString();
+
 class SubsonicApi {
   SubsonicApi({
     required this.baseUrl,
@@ -19,7 +22,7 @@ class SubsonicApi {
   static const format = 'json';
 
   Map<String, String> _authParams(String salt) {
-    final token = md5.convert(utf8.encode(password + salt)).toString();
+    final token = subsonicToken(password, salt);
     return {
       'u': username,
       't': token,
