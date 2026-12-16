@@ -167,7 +167,23 @@ class PlayerController extends ChangeNotifier {
       await _openCurrent(fromStart: true);
       return;
     }
-    next(auto: true);
+    final advanced = await next(auto: true);
+    if (!advanced && radioLabel == null && queue.isNotEmpty) {
+      stateLabel = 'stopped';
+      notifyListeners();
+      try {
+        await _playIndex(queueIndex);
+        if (engine == 'web') {
+          await _web.pause();
+        } else {
+          await _player.pause();
+        }
+        stateLabel = 'stopped';
+        notifyListeners();
+        await seek(Duration.zero);
+      } catch (_) {}
+      notifyListeners();
+    }
   }
 
   Future<void> _openUrl(String url) async {
@@ -359,8 +375,8 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
-  Future<void> next({bool auto = false}) {
-    if (radioLabel != null) return Future.value();
+  Future<bool> next({bool auto = false}) async {
+    if (radioLabel != null) return false;
     final n = nextIndexFor(
       length: queue.length,
       current: queueIndex,
@@ -369,8 +385,9 @@ class PlayerController extends ChangeNotifier {
       shuffle: shuffle,
       randomBelow: (bound) => DateTime.now().microsecondsSinceEpoch % bound,
     );
-    if (n == null) return Future.value();
-    return _playIndex(n);
+    if (n == null) return false;
+    await _playIndex(n);
+    return true;
   }
   Future<void> prev() async {
     if (positionNow > const Duration(seconds: 3)) {
