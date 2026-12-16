@@ -297,7 +297,6 @@ class PlayerController extends ChangeNotifier {
 
   void toggleShuffle() {
     shuffle = !shuffle;
-    stateLabel = shuffle ? 'shuffle on' : 'playing';
     notifyListeners();
   }
 
