@@ -1,0 +1,90 @@
+name: nightly
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  nightly:
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.8'
+          channel: stable
+          cache: true
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build linux --release
+      - name: Package nightly artifact
+        run: |
+          ARTIFACT_NAME="alfarol-nightly-$(date +%Y%m%d)-${GITHUB_SHA::7}"
+          tar czf "$RUNNER_TEMP/$ARTIFACT_NAME.tar.gz" -C build/linux/x64/release/bundle .
+          echo "ARTIFACT_NAME=$ARTIFACT_NAME" >> "$GITHUB_ENV"
+          echo "ARTIFACT_PATH=$RUNNER_TEMP/$ARTIFACT_NAME.tar.gz" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: ${{ env.ARTIFACT_PATH }}
+          retention-days: 14
+      - name: Report failure to rolling issue
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = 'Nightly build failing';
+            const { owner, repo } = context.repo;
+            const body = [
+              'The nightly build on `main` failed.',
+              '',
+              `- Run: ${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`,
+              `- Commit: ${context.sha.slice(0, 7)}`,
+              `- Date: ${new Date().toISOString()}`,
+              '',
+              'This issue is maintained automatically by the nightly workflow: new failures add a comment here, the next green nightly closes it.'
+            ].join('\n');
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'open', labels: 'bug,area:build', per_page: 100
+            });
+            const existing = issues.find(i => i.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({ owner, repo, issue_number: existing.number, body });
+            } else {
+              await github.rest.issues.create({ owner, repo, title, body, labels: ['bug', 'area:build'] });
+            }
+      - name: Close rolling failure issue
+        if: success()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = 'Nightly build failing';
+            const { owner, repo } = context.repo;
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'open', labels: 'bug,area:build', per_page: 100
+            });
+            const existing = issues.find(i => i.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: existing.number,
+                body: `Nightly is green again: ${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`
+              });
+              await github.rest.issues.update({
+                owner, repo, issue_number: existing.number, state: 'closed', state_reason: 'completed'
+              });
+            }
