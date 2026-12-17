@@ -6,6 +6,7 @@ import '../offline.dart';
 import '../settings.dart';
 import 'now_playing.dart';
 import 'player_bar_layout.dart';
+import 'volume_hint.dart';
 import 'widgets.dart';
 import 'anim_gate.dart';
 import '../widgets/husky_mascot.dart';
@@ -21,19 +22,55 @@ class _VolumeControl extends StatefulWidget {
 
 class _VolumeControlState extends State<_VolumeControl> {
   double? _drag;
+  double? _applied;
+  bool _hovering = false;
 
   @override
   Widget build(BuildContext context) {
     final player = context.watch<PlayerController>();
-    return Slider(
-      mouseCursor: SystemMouseCursors.click,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      value: (_drag ?? player.volume).clamp(0.0, 1.0),
-      onChanged: (v) => setState(() => _drag = v),
-      onChangeEnd: (v) async {
-        await player.setVolume(v);
-        if (mounted) setState(() => _drag = null);
-      },
+    final value = (_drag ?? player.volume).clamp(0.0, 1.0);
+    final showHint = shouldShowVolumeHint(
+        dragging: _drag != null, hovering: _hovering);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovering = true),
+      onExit: (_) => setState(() => _hovering = false),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Slider(
+            mouseCursor: SystemMouseCursors.click,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            value: value,
+            onChanged: (v) {
+              setState(() => _drag = v);
+              if (_applied == null || volumePercentChanged(_applied!, v)) {
+                _applied = v;
+                player.setVolume(v);
+              }
+            },
+            onChangeEnd: (v) async {
+              await player.setVolume(v);
+              if (mounted) {
+                setState(() {
+                  _drag = null;
+                  _applied = null;
+                });
+              }
+            },
+          ),
+          if (showHint)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: Text(
+                fmtVolumePercent(value),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
