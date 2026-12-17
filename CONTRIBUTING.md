@@ -34,6 +34,11 @@ index math, table config, marquee slice, animation gates).
 - Run locally: `flutter test`
 - `flutter analyze` and `flutter test` gate every change in CI; the
   homelab deploy runs only after the test job passes.
+- Nightly: `.github/workflows/nightly.yml` (GitHub Actions) runs daily at
+  03:17 UTC on `main` — analyze + test + Linux release build — and uploads
+  a dated artifact (14-day retention). Failures maintain a rolling
+  `Nightly build failing` issue, closed by the next green run; trigger it
+  on demand with workflow dispatch. Nightly builds never deploy.
 - No golden/UI tests and no tests against a live server yet.
 - Manual verification still applies for UI changes: launch via `./run.sh`,
   confirm window title tag matches `About`, exercise changed flow,
