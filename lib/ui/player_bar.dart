@@ -5,6 +5,7 @@ import '../player/player_controller.dart';
 import '../offline.dart';
 import '../settings.dart';
 import 'now_playing.dart';
+import 'player_bar_layout.dart';
 import 'widgets.dart';
 import 'anim_gate.dart';
 import '../widgets/husky_mascot.dart';
@@ -64,7 +65,7 @@ class PlayerBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
-            flex: 6,
+            flex: playerBarLeftFlex,
             child: FractionallySizedBox(
               heightFactor: 0.9,
               alignment: Alignment.centerLeft,
@@ -157,7 +158,7 @@ class PlayerBar extends StatelessWidget {
               ),
               ),
           Expanded(
-            flex: 4,
+            flex: playerBarCenterFlex,
             child: Container(
               alignment: Alignment.center,
               child: Column(
@@ -269,7 +270,7 @@ class PlayerBar extends StatelessWidget {
           ),
         ),
                 Expanded(
-                  flex: 4,
+                  flex: playerBarRightFlex,
                   child: Container(
                     alignment: Alignment.centerRight,
                   child: Row(
