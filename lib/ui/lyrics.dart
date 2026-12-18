@@ -36,10 +36,38 @@ List<LyricLine> _parseLrc(String raw) {
   return out;
 }
 
+/// Timed lines of the first synced entry in an OpenSubsonic `lyricsList`
+/// (`line[].start` in ms, minus the entry `offset`), or [] when the server
+/// only has unsynced lyrics.
+List<LyricLine> syncedServerLines(Map<String, dynamic> lyricsList) {
+  final structured = lyricsList['structuredLyrics'];
+  if (structured is! List) return const [];
+  for (final entry in structured) {
+    if (entry is! Map || entry['synced'] != true) continue;
+    final off = entry['offset'];
+    final offset = off is num ? off.toInt() : 0;
+    final out = <LyricLine>[];
+    for (final l in (entry['line'] as List?) ?? const []) {
+      if (l is! Map || l['start'] is! num) continue;
+      final text = '${l['value'] ?? ''}'.trim();
+      if (text.isEmpty) continue;
+      final ms = (l['start'] as num).toInt() - offset;
+      out.add(LyricLine(Duration(milliseconds: ms < 0 ? 0 : ms), text));
+    }
+    if (out.isEmpty) continue;
+    out.sort((a, b) => a.at.compareTo(b.at));
+    return out;
+  }
+  return const [];
+}
+
 Future<LyricsData> fetchLyrics(
     SubsonicApi api, Map<String, dynamic> song) async {
   try {
-    final plain = await api.getLyrics(song['id'] as String);
+    final list = await api.getLyricsList(song['id'] as String);
+    final synced = syncedServerLines(list);
+    if (synced.isNotEmpty) return LyricsData(synced, true);
+    final plain = lyricsListText(list);
     final lines = plain
         .split('\n')
         .map((l) => l.trim())
