@@ -5,6 +5,17 @@ import 'package:http/http.dart' as http;
 String subsonicToken(String password, String salt) =>
     md5.convert(utf8.encode(password + salt)).toString();
 
+/// Plain text of an OpenSubsonic `lyricsList` (first entry, no timestamps).
+String lyricsListText(Map<String, dynamic> ll) {
+  final structured = ll['structuredLyrics'];
+  if (structured is List && structured.isNotEmpty) {
+    final lines = ((structured.first as Map)['line'] as List?) ?? [];
+    return lines.map((l) => '${(l as Map)['value'] ?? ''}').join('\n');
+  }
+  if (ll['lyrics'] != null) return '${ll['lyrics']}';
+  return '';
+}
+
 class SubsonicApi {
   SubsonicApi({
     required this.baseUrl,
@@ -268,17 +279,14 @@ class SubsonicApi {
     return list.cast<Map<String, dynamic>>();
   }
 
-  Future<String> getLyrics(String songId) async {
+  Future<Map<String, dynamic>> getLyricsList(String songId) async {
     final sub = await _get('getLyricsBySongId.view', {'id': songId});
     final ll = sub['lyricsList'];
-    final structured = (ll is Map) ? ll['structuredLyrics'] : null;
-    if (structured is List && structured.isNotEmpty) {
-      final lines = ((structured.first as Map)['line'] as List?) ?? [];
-      return lines.map((l) => '${(l as Map)['value'] ?? ''}').join('\n');
-    }
-    if (ll is Map && ll['lyrics'] != null) return '${ll['lyrics']}';
-    return '';
+    return ll is Map ? ll.cast<String, dynamic>() : <String, dynamic>{};
   }
+
+  Future<String> getLyrics(String songId) async =>
+      lyricsListText(await getLyricsList(songId));
 
   Future<Map<String, dynamic>?> getUser(String targetUsername) async {
     try {
